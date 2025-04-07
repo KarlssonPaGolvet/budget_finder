@@ -21,7 +21,7 @@ What functionality the system shall have.
 
 ### Frontend:
 
-- React will be used
+- Next.js will be used
 - Validate basic input already in the frontend
 
 ### Backend:
