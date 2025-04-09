@@ -22,6 +22,7 @@ What functionality the system shall have.
 ### Frontend:
 
 - Next.js will be used
+- Node.js
 - Validate basic input already in the frontend
 
 ### Backend:
