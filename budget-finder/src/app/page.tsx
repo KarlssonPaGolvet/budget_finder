@@ -45,7 +45,7 @@ export default function Home() {
             <input
               type="text"
               placeholder="Enter keywords to find a budget"
-              className="w-full px-4 py-3 rounded-l-full border border-gray-300 focus:outline-none focus:ring-2 focus:ring-yellow-400"
+              className="w-full px-4 py-3 rounded-l-full border border-gray-300 text-gray-700 focus:outline-none focus:ring-2 focus:ring-yellow-400"
             />
             <button
               type="submit"
