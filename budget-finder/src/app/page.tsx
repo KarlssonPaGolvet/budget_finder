@@ -1,28 +1,14 @@
 import React from 'react';
-import { Metadata } from 'next';
 import Image from 'next/image';
-
-export const metadata: Metadata = {
-  title: 'Budget Finder',
-  description: 'Find the best budgets that fit your lifestyle',
-};
+import Navbar from '@/components/Navbar';
 
 export default function Home() {
   return (
     <main className="min-h-screen bg-gray-50 flex flex-col">
-      {/* Navbar */}
-      <header className="w-full px-6 py-4 flex justify-between items-center bg-white shadow-md">
-        <h1 className="text-2xl font-bold text-yellow-600">Budget Finder</h1>
-        <nav className="space-x-4">
-          <a href="#" className="text-gray-700 hover:text-yellow-600">Home</a>
-          <a href="#" className="text-gray-700 hover:text-yellow-600">Sign in</a>
-          <a href="#" className="text-gray-700 hover:text-yellow-600">Sign up</a>
-        </nav>
-      </header>
+      <Navbar />
 
       {/* Hero Section */}
       <section className="flex-1 flex flex-col justify-center items-center text-center px-6">
-        {/* Logo Image */}
         <Image
           src="/logo.png"
           alt="Budget Finder Logo"
@@ -49,7 +35,7 @@ export default function Home() {
             />
             <button
               type="submit"
-              className="bg-yellow-500 hover:bg-yellow-600 text-white px-6 py-3 rounded-r-full font-semibold transition"
+              className="bg-yellow-400 hover:bg-yellow-400 text-white px-6 py-3 rounded-r-full font-semibold transition"
             >
               Search
             </button>
