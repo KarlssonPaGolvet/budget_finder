@@ -10,7 +10,7 @@ export default function Navbar() {
     </h1>
       <nav className="space-x-4">
         <Link href="/" className="text-gray-700 hover:text-yellow-400">Home</Link>
-        <Link href="#" className="text-gray-700 hover:text-yellow-400">Sign in</Link>
+        <Link href="/signin" className="text-gray-700 hover:text-yellow-400">Sign in</Link>
         <Link href="/signup" className="text-gray-700 hover:text-yellow-400">Sign up</Link>
       </nav>
     </header>
