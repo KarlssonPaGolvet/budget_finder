@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import Navbar from '@/components/Navbar';
+import { createUserIfNotExists } from '@/utils/api';
 
 export default function SignUpPage() {
   const [email, setEmail] = useState('');
@@ -9,21 +10,33 @@ export default function SignUpPage() {
   const [password, setPassword] = useState('');
   const [repeatPassword, setRepeatPassword] = useState('');
   const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-
+  
     if (password !== repeatPassword) {
       setError('Passwords must be identical');
+      setSuccess('');
       return;
     } else if (password.length < 2) {
       setError('Password must be at least 2 characters long');
+      setSuccess('');
       return;
     }
-
+  
     setError('');
-    // Fortsätt med registrering...
-    console.log('Everything okay', { email, username, password });
+  
+    try {
+      const result = await createUserIfNotExists({ email, username, password });
+      console.log(result.message);
+      setSuccess(result.message);
+      setError('');
+    } catch (err: any) {
+      console.error('Signup failed:', err);
+      setError(err.message);
+      setSuccess('');
+    }
   };
 
   return (
@@ -91,6 +104,9 @@ export default function SignUpPage() {
           </div>
           {error && (
             <div className="mb-4 text-red-600 font-medium text-sm">{error}</div>
+          )}
+          {success && (
+            <div className="mb-4 text-green-600 font-medium text-sm">{success}</div>
           )}
           <button
             type="submit"
