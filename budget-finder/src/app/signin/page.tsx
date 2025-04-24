@@ -5,8 +5,8 @@ import dynamic from 'next/dynamic'; // Import dynamic from next
 import { signInIfUserExist } from '@/utils/api';
 import { useRouter } from 'next/navigation';
 
-const Navbar = dynamic(() => import('@/components/Navbar'), { ssr: false }); // Disable SSR for Navbar
-
+//const Navbar = dynamic(() => import('@/components/Navbar'), { ssr: false }); // Disable SSR for Navbar
+import Navbar from '@/components/Navbar';
 export default function SignInPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -30,8 +30,7 @@ export default function SignInPage() {
       setSuccess(result.message);
       setError('');
       
-      // Save the email to local storage for later use
-      localStorage.setItem('userEmail', email);
+      localStorage.setItem('token', result.data);
 
       // Redirect to the profile page after successful sign-in
       router.push('/profile');
@@ -53,7 +52,7 @@ export default function SignInPage() {
 
   return (
     <main className="min-h-screen flex flex-col bg-gray-50">
-      <Navbar /> {/* Navbar will now only load on the client */}
+      <Navbar /> 
 
       <section className="flex-1 flex flex-col items-center justify-center px-4">
         <h1

@@ -39,18 +39,16 @@ export async function signInIfUserExist(user: signInData) {
     return result;
 }
 
-export const deleteUser = async (email: string) => {
+export const deleteUser = async (token: string) => {
     try {
       const response = await fetch('http://localhost:5000/api/delete', {
         method: 'DELETE',
         headers: {
           'Content-Type': 'application/json',
+          'Authorization': token,
         },
-        body: JSON.stringify({ email }),
       });
-      console.log("hej");
       if (!response.ok) {
-        console.log("hej");
         const errorData = await response.json();
         throw new Error(errorData.error || 'Failed to delete user');
       }
@@ -61,3 +59,54 @@ export const deleteUser = async (email: string) => {
       throw new Error(error instanceof Error ? error.message : 'Unknown error');
     }
 };
+
+export async function getUserData(token: string) {
+    const res = await fetch('http://localhost:5000/api/get_user_data', {
+      method: 'GET',
+      headers: {
+        'Authorization': token,
+      },
+    });
+  
+    const result = await res.json();
+  
+    if (!res.ok) throw new Error(result.error || 'Failed to fetch user data');
+  
+    return result;
+}
+
+export async function updateUsername(token: string, newUsername: string) {
+    const res = await fetch('http://localhost:5000/api/update_username', {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': token,  // Pass token in header
+      },
+      body: JSON.stringify({ username: newUsername }),  // Pass new username in the body
+    });
+  
+    const result = await res.json();
+  
+    if (!res.ok) throw new Error(result.error || 'Failed to update username');
+  
+    return result;
+}
+
+export async function updatePassword(token: string, newPassword: string, oldPassword: string) {
+    const res = await fetch('http://localhost:5000/api/update_password', {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': token,  // Pass token in header
+      },
+      body: JSON.stringify({ new_password: newPassword, old_password: oldPassword }),  // Pass new username in the body
+    });
+  
+    const result = await res.json();
+  
+    if (!res.ok) throw new Error(result.error || 'Failed to update username');
+  
+    return result;
+}
+  
+  

@@ -1,11 +1,19 @@
-import React from 'react';
+'use client';
+
+import React, { useEffect, useState } from 'react';
 import Image from 'next/image';
 import Navbar from '@/components/Navbar';
+import NavbarSignedIn from '@/components/NavbarSignedIn';
 
 export default function Home() {
+  const [isSignedIn, setIsSignedIn] = useState(false);
+  useEffect(() => {
+    const token = localStorage.getItem('token');
+    setIsSignedIn(!!token);
+  }, []);
   return (
     <main className="min-h-screen bg-gray-50 flex flex-col">
-      <Navbar />
+      {isSignedIn ? <NavbarSignedIn /> : <Navbar />}
 
       {/* Hero Section */}
       <section className="flex-1 flex flex-col justify-center items-center text-center px-6">
