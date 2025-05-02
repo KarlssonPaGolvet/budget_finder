@@ -11,7 +11,7 @@ export interface signInData {
     password: string;
   }
 
-export async function createUserIfNotExists(user: UserData) {
+export async function createUser(user: UserData) {
   const res = await fetch('http://localhost:5000/api/sign_up', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -25,7 +25,7 @@ export async function createUserIfNotExists(user: UserData) {
   return result;
 }
 
-export async function signInIfUserExist(user: signInData) {
+export async function signIn(user: signInData) {
     const res = await fetch('http://localhost:5000/api/sign_in', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import Navbar from '@/components/Navbar';
-import { createUserIfNotExists } from '@/utils/api';
+import { createUser } from '@/utils/api';
 
 export default function SignUpPage() {
   const [email, setEmail] = useState('');
@@ -12,7 +12,7 @@ export default function SignUpPage() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
   
     if (password !== repeatPassword) {
@@ -28,7 +28,7 @@ export default function SignUpPage() {
     setError('');
   
     try {
-      const result = await createUserIfNotExists({ email, username, password });
+      const result = await createUser({ email, username, password });
       console.log(result.message);
       setSuccess(result.message);
       setError('');
@@ -45,7 +45,7 @@ export default function SignUpPage() {
 
       <section className="flex-1 flex flex-col items-center justify-center px-4">
         <h1 className="text-4xl font-bold text-yellow-400 mb-6" style={{ textShadow: "1px 1px 0 black, -1px -1px 0 black, 1px -1px 0 black, -1px 1px 0 black, 0px 1px 0 black, 1px 0px 0 black, 0px -1px 0 black, -1px 0px 0 black" }}>Create an Account</h1>
-        <form className="w-full max-w-sm bg-white p-8 rounded-lg shadow-md" onSubmit={handleSubmit}>
+        <form className="w-full max-w-sm bg-white p-8 rounded-lg shadow-md" onSubmit={submit}>
           <div className="mb-2">
             <label className="block text-gray-700 font-medium mb-2" htmlFor="email">
               Email

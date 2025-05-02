@@ -1,17 +1,17 @@
+import sqlite3
 from flask import Flask, request, jsonify
 from flask_cors import CORS
-import sqlite3
 import database_helper
 
 app = Flask(__name__)
 CORS(app)
 
-DB_PATH = 'database.db'
+DATABASE = 'database.db'
 
 def init_db():
-    with sqlite3.connect(DB_PATH) as conn:
+    with sqlite3.connect(DATABASE) as db:
         with open('schema.sql', 'r') as f:
-            conn.executescript(f.read())
+            db.executescript(f.read())
 
 @app.route('/api/sign_up', methods=['POST'])
 def add_user():
@@ -24,8 +24,8 @@ def add_user():
         return jsonify({'error': 'Missing required fields'}), 400
 
     try:
-        with sqlite3.connect(DB_PATH) as conn:
-            cursor = conn.cursor()
+        with sqlite3.connect(DATABASE) as db:
+            cursor = db.cursor()
 
             # Check if email exists
             cursor.execute("SELECT * FROM users WHERE email = ?", (email,))
@@ -42,7 +42,7 @@ def add_user():
                 "INSERT INTO users (email, username, password) VALUES (?, ?, ?)",
                 (email, username, password)
             )
-            conn.commit()
+            db.commit()
             return jsonify({'message': 'User created successfully'}), 201
 
     except Exception as e:
@@ -58,8 +58,8 @@ def sign_in():
         return jsonify({'error': 'Missing required fields'}), 400
 
     try:
-        with sqlite3.connect(DB_PATH) as conn:
-            cursor = conn.cursor()
+        with sqlite3.connect(DATABASE) as db:
+            cursor = db.cursor()
 
             # Check if email exists
             cursor.execute("SELECT * FROM users WHERE email = ?", (email,))
@@ -71,16 +71,17 @@ def sign_in():
             if not cursor.fetchone():
                 return jsonify({'error': 'Wrong email or password'}), 400
             
+
             cursor.execute("SELECT * FROM logged_in_users WHERE email = ?", (email,))
             if not cursor.fetchone():
                 token = database_helper.generate_token()
-                #return jsonify({'message': 'User already signed in'}), 200  # or use 409 Conflict
+
                 # Insert new user
                 cursor.execute(
                     "INSERT INTO logged_in_users (email, token) VALUES (?, ?)",
                     (email, token)
                 )
-                conn.commit()
+                db.commit()
             return jsonify({'data': token, 'message': 'User successfully signed in'}), 201
 
     except Exception as e:
@@ -94,8 +95,8 @@ def delete_user():
         return jsonify({'error': 'Error occured'}), 400
 
     try:
-        with sqlite3.connect(DB_PATH) as conn:
-            cursor = conn.cursor()
+        with sqlite3.connect(DATABASE) as db:
+            cursor = db.cursor()
 
             # Check if user exists
             cursor.execute("SELECT * FROM logged_in_users WHERE token = ?", (token,))
@@ -106,7 +107,7 @@ def delete_user():
 
             # Delete the user
             cursor.execute("DELETE FROM logged_in_users WHERE token = ?", (token,))
-            conn.commit()
+            db.commit()
             
             return jsonify({'message': f'User with email {existing_user[0]} has been deleted successfully'}), 200
 
@@ -121,22 +122,24 @@ def get_user_data():
         return jsonify({'error': 'Token required'}), 400
 
     try:
-        with sqlite3.connect(DB_PATH) as conn:
-            cursor = conn.cursor()
+        with sqlite3.connect(DATABASE) as db:
+            cursor = db.cursor()
 
             # Find email linked to token
             cursor.execute("SELECT email FROM logged_in_users WHERE token = ?", (token,))
             result = cursor.fetchone()
 
+            # Token is invalid
             if not result:
                 return jsonify({'error': 'Invalid token'}), 401
 
             email = result[0]
 
-            # Get full user info
+            # Get email and username of the user
             cursor.execute("SELECT email, username FROM users WHERE email = ?", (email,))
             user = cursor.fetchone()
 
+            # User not found
             if not user:
                 return jsonify({'error': 'User not found'}), 404
 
@@ -159,13 +162,14 @@ def update_username():
         return jsonify({'error': 'New username is required'}), 400
 
     try:
-        with sqlite3.connect(DB_PATH) as conn:
-            cursor = conn.cursor()
+        with sqlite3.connect(DATABASE) as db:
+            cursor = db.cursor()
 
             # Find email linked to token
             cursor.execute("SELECT email FROM logged_in_users WHERE token = ?", (token,))
             result = cursor.fetchone()
 
+            # Token is invalid
             if not result:
                 return jsonify({'error': 'Invalid token'}), 401
 
@@ -178,7 +182,7 @@ def update_username():
 
             # Update the username in the 'users' table
             cursor.execute("UPDATE users SET username = ? WHERE email = ?", (new_username, email))
-            conn.commit()
+            db.commit()
 
             return jsonify({'message': 'Username updated successfully'}), 200
 
@@ -201,8 +205,8 @@ def update_password():
         return jsonify({'error': 'New password cannot be the same as old password'}), 400
     
     try:
-        with sqlite3.connect(DB_PATH) as conn:
-            cursor = conn.cursor()
+        with sqlite3.connect(DATABASE) as db:
+            cursor = db.cursor()
 
             # Find email linked to token
             cursor.execute("SELECT email FROM logged_in_users WHERE token = ?", (token,))
@@ -212,17 +216,22 @@ def update_password():
                 return jsonify({'error': 'Invalid token'}), 401
             email = result[0]
             
+            # Find password linked to email
             cursor.execute("SELECT password FROM users WHERE email = ?", (email,))
             result = cursor.fetchone()
+
+            # User not found
             if not result:
                 return jsonify({'error': 'User not found'}), 404
             password = result[0]
+
+            # Check if the old password matches is correct
             if password != old_password:
                 return jsonify({'error': 'Old password is incorrect'}), 400
 
             # Update the username in the 'users' table
             cursor.execute("UPDATE users SET password = ? WHERE email = ?", (new_password, email))
-            conn.commit()
+            db.commit()
             return jsonify({'message': 'Username updated successfully'}), 200
 
     except Exception as e:

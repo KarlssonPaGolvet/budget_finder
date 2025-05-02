@@ -8,7 +8,7 @@ import { deleteUser } from '@/utils/api';;
 export default function NavbarSignedIn() {
     const router = useRouter();
 
-    const handleSignOut = async () => {
+    const signOut = async () => {
         const token = localStorage.getItem('token');
         if (!token) {
             alert('No user is logged in.');
@@ -33,7 +33,7 @@ export default function NavbarSignedIn() {
             <Link href="/" className="text-gray-700 hover:text-yellow-400">Home</Link>
             <Link href="/profile" className="text-gray-700 hover:text-yellow-400">Profile</Link>
             <button
-                onClick={handleSignOut}
+                onClick={signOut}
                 className="text-gray-700 hover:text-yellow-400"
             >
                 Sign out

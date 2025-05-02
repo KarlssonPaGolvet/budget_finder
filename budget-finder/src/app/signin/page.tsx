@@ -1,8 +1,7 @@
 "use client";
 
 import React, { useState } from 'react';
-import dynamic from 'next/dynamic'; // Import dynamic from next
-import { signInIfUserExist } from '@/utils/api';
+import { signIn } from '@/utils/api';
 import { useRouter } from 'next/navigation';
 
 //const Navbar = dynamic(() => import('@/components/Navbar'), { ssr: false }); // Disable SSR for Navbar
@@ -16,14 +15,14 @@ export default function SignInPage() {
   
   const [isClient, setIsClient] = useState(false); // state to check if it's client-side
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
 
     setError('');
     setSuccess('');
 
     try {
-      const result = await signInIfUserExist({ email, password });
+      const result = await signIn({ email, password });
       console.log(result.message);
 
       // If sign-in is successful, display success message and redirect
@@ -66,7 +65,7 @@ export default function SignInPage() {
         </h1>
         <form
           className="w-full max-w-sm bg-white p-8 rounded-lg shadow-md"
-          onSubmit={handleSubmit}
+          onSubmit={submit}
         >
           <div className="mb-2">
             <label className="block text-gray-700 font-medium mb-2" htmlFor="email">

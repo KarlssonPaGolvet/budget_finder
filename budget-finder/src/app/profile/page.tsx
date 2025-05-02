@@ -35,7 +35,7 @@ export default function ProfilePage() {
     }
   }, []);
 
-  const handleSignOut = async () => {
+  const signOut = async () => {
     setError(''); // Clear any previous error messages
     setSuccess(''); // Clear any previous success messages
     if (!token) {
@@ -54,7 +54,7 @@ export default function ProfilePage() {
     }
   };
 
-  const handleUsernameChange = async () => {
+  const changeUsername = async () => {
     if (!newUsername) {
       setError('Please enter a new username');
       return;
@@ -79,7 +79,7 @@ export default function ProfilePage() {
     }
   };
 
-  const handlePasswordChange = async () => {
+  const changePassword = async () => {
     setError(''); // Clear any previous error messages
     setSuccess(''); // Clear any previous success messages
     if (!newPassword || !oldPassword) {
@@ -138,7 +138,7 @@ export default function ProfilePage() {
             placeholder="New username"
           />
           <button
-            onClick={handleUsernameChange}
+            onClick={changeUsername}
             className="bg-yellow-400 text-white px-4 py-2 rounded hover:bg-yellow-500"
           >
             Update Username
@@ -163,7 +163,7 @@ export default function ProfilePage() {
             placeholder="Old password"
           />
           <button
-            onClick={handlePasswordChange}
+            onClick={changePassword}
             className="bg-yellow-400 text-white px-4 py-2 rounded hover:bg-yellow-500"
           >
             Update Password
@@ -173,12 +173,19 @@ export default function ProfilePage() {
         <hr className="my-4" />
 
         <button
-          onClick={handleSignOut}
+          onClick={signOut}
           className="bg-red-600 text-white font-semibold py-2 px-6 rounded-lg w-full hover:bg-red-700"
         >
           Sign Out
         </button>
       </div>
+      <button
+        onClick={() => router.push('/budgets')} // <- Navigate to /budgets
+        className="bg-gray-400 mt-10 text-white px-16 py-8 rounded hover:bg-yellow-500"
+      >
+        My Budgets
+      </button>
+
     </div>
   );
 }
