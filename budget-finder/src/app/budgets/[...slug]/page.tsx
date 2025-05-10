@@ -99,26 +99,37 @@ export default function BudgetPage() {
     <div className="min-h-screen flex flex-col items-center bg-gray-50">
       <NavbarSignedIn />
       <div className="max-w-xl text-gray-700 w-full">
-        <button onClick={() => router.push(backPath)} className="mb-4 text-blue-600 hover:underline">⬅ Back</button>
+        <button onClick={() => router.push(backPath)} className="mb-4 mt-5 text-blue-600 hover:underline">⬅ Back</button>
         <h1 className="text-3xl font-bold mb-2">Budget: {currentName}</h1>
-
         <div className="mb-4">
           <label className="block mb-1 font-medium">Total Amount:</label>
-          <input
-            type="number"
-            value={newTotal}
-            placeholder={totalAmount.toString()}
-            onChange={(e) => setNewTotal(e.target.value)}
-            onBlur={handleTotalSubmit}
-            className="border px-3 py-1 rounded w-full"
-          />
-          <p className="text-sm text-gray-500 mt-1">
+          <div className="flex items-center gap-2">
+            <input
+              type="number"
+              value={newTotal}
+              placeholder={totalAmount.toString()}
+              onChange={(e) => setNewTotal(e.target.value)}
+              className="border px-3 py-1 rounded w-full"
+            />
+            <button
+              onClick={handleTotalSubmit}
+              className="bg-blue-500 text-white px-3 py-1 rounded hover:bg-blue-600"
+            >
+              Update
+            </button>
+          </div>
+          <p
+            className={`text-sm mt-1 ${
+              totalAmount - elements.reduce((sum, el) => sum + el.amount, 0) < 0
+                ? 'text-red-500'
+                : 'text-green-500'
+            }`}
+          >
             Remaining: ${(totalAmount - elements.reduce((sum, el) => sum + el.amount, 0)).toFixed(2)}
           </p>
         </div>
-
         <div className="mb-6">
-          <h2 className="text-xl font-semibold mb-2">Add Budget Element</h2>
+          <h2 className="text-xl font-semibold mb-2">Add Category</h2>
           <input
             type="text"
             placeholder="Category"
