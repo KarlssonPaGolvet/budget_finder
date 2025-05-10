@@ -237,6 +237,90 @@ def update_password():
     except Exception as e:
         return jsonify({'error': str(e)}), 500
 
+@app.route('/api/create_budget', methods=['POST'])
+def create_budget():
+    token = request.headers.get('Authorization')
+    budget_name = request.json.get('budget_name')
+    if not token or not budget_name:
+        return jsonify({'error': 'Missing token or budget name'}), 400
+
+    try:
+        with sqlite3.connect(DATABASE) as db:
+            cursor = db.cursor()
+
+            # Get user email from token
+            cursor.execute("SELECT email FROM logged_in_users WHERE token = ?", (token,))
+            result = cursor.fetchone()
+            if not result:
+                return jsonify({'error': 'Invalid token'}), 401
+            email = result[0]
+
+            # Insert budget
+            cursor.execute("INSERT INTO budgets (user_email, name) VALUES (?, ?)", (email, budget_name))
+
+            db.commit()
+            return jsonify({'message': 'Budget saved successfully'}), 201
+
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+    
+@app.route('/api/get_budgets', methods=['GET'])
+def get_budgets():
+    token = request.headers.get('Authorization')
+    return_list = []
+    if not token:
+        return jsonify({'error': 'Token required'}), 400
+
+    try:
+        with sqlite3.connect(DATABASE) as db:
+            cursor = db.cursor()
+
+            # Get user email from token
+            cursor.execute("SELECT email FROM logged_in_users WHERE token = ?", (token,))
+            result = cursor.fetchone()
+            if not result:
+                return jsonify({'error': 'Invalid token'}), 401
+            email = result[0]
+
+            # Get budgets for the user
+            cursor.execute("SELECT name FROM budgets WHERE user_email = ?", (email,))
+            budgets = cursor.fetchall()
+            for budget in budgets:
+                return_list.append(budget[0])
+
+            return jsonify({'budgets': return_list}), 200
+
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+    
+@app.route('/api/delete_budget', methods=['DELETE'])
+def delete_budget():
+    token = request.headers.get('Authorization')
+    budget_name = request.json.get('budget_name')
+
+    if not token or not budget_name:
+        return jsonify({'error': 'Missing token or budget name'}), 400
+
+    try:
+        with sqlite3.connect(DATABASE) as db:
+            cursor = db.cursor()
+
+            # Get user email from token
+            cursor.execute("SELECT email FROM logged_in_users WHERE token = ?", (token,))
+            result = cursor.fetchone()
+            if not result:
+                return jsonify({'error': 'Invalid token'}), 401
+            email = result[0]
+
+            # Delete budget
+            cursor.execute("DELETE FROM budgets WHERE user_email = ? AND name = ?", (email, budget_name))
+            db.commit()
+
+            return jsonify({'message': 'Budget deleted successfully'}), 200
+
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
 if __name__ == '__main__':
     init_db()
     app.run(debug=True)

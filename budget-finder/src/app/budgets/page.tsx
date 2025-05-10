@@ -1,8 +1,9 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import NavbarSignedIn from '@/components/NavbarSignedIn';
+import { createBudget, getBudgets, deleteBudget } from '@/utils/api';
 
 export default function BudgetsPage() {
     const [budgets, setBudgets] = useState<string[]>([]);
@@ -11,25 +12,82 @@ export default function BudgetsPage() {
     const [inputValue, setInputValue] = useState('');
     const router = useRouter();
 
-    const createBudget = () => {
+    // Fetch budgets when the component mounts
+    useEffect(() => {
+        const fetchUserBudgets = async () => {
+            const token = localStorage.getItem('token');
+            if (!token) {
+                setError('Authentication token is required.');
+                return;
+            }
+
+            try {
+                // Call your getBudgets function here
+                const { budgets: userBudgets } = await getBudgets(token);  // Use the existing function
+                
+                // Set the budgets state with the fetched budgets
+                setBudgets(userBudgets);
+            } catch (err: any) {
+                setError(err.message || 'Failed to fetch budgets');
+            }
+        };
+
+        fetchUserBudgets();
+    }, []);  // Empty dependency array means it runs only once when the component mounts
+
+    const createNewBudget = async () => {
         const sanitized = inputValue.trim().replace(/\s+/g, '-').toLowerCase();
+
+        // Check if input is valid
         if (!sanitized) return;
 
         if (budgets.includes(sanitized)) {
-        setError('A budget with this name already exists.');
-        return;
+            setError('A budget with this name already exists.');
+            return;
         }
 
-        setBudgets([...budgets, sanitized]);
-        setInputValue('');
-        setError(null);
-        setShowInput(false);
+        try {
+            // Retrieve token from localStorage (or elsewhere, depending on your auth flow)
+            const token = localStorage.getItem('token');
+            if (!token) {
+                setError('Authentication token is required.');
+                return;
+            }
+
+            // Call the API to create the new budget
+            const result = await createBudget(token, sanitized); // This is your API function
+
+            setBudgets([...budgets, sanitized]);
+            setInputValue('');
+            setError(null);
+            setShowInput(false);
+        } catch (err: any) {
+            // Handle errors (e.g., server errors or failed creation)
+            setError(err.message || 'Failed to create budget');
+        }
     };
 
-    const deleteBudget = (budgetName: string) => {
+    const deleteBudgetHandler = async (budgetName: string) => {
         const confirmed = confirm(`Are you sure you want to delete "${budgetName}"?`);
         if (confirmed) {
-        setBudgets(budgets.filter(name => name !== budgetName));
+            try {
+                // Retrieve token from localStorage
+                const token = localStorage.getItem('token');
+                if (!token) {
+                    setError('Authentication token is required.');
+                    return;
+                }
+
+                // Call the deleteBudget function to delete the budget
+                await deleteBudget(token, budgetName);
+
+                // If deletion is successful, update the budgets list
+                setBudgets(budgets.filter(budget => budget !== budgetName));
+
+                setError(null);
+            } catch (err: any) {
+                setError(err.message || 'Failed to delete budget');
+            }
         }
     };
 
@@ -62,7 +120,7 @@ export default function BudgetsPage() {
                     </span>
                     <button
                         onClick={() => {
-                            deleteBudget(budget);
+                            deleteBudgetHandler(budget);
                             setError(null);
                         }}
                         className="text-red-500 hover:text-red-700 ml-4"
@@ -90,7 +148,7 @@ export default function BudgetsPage() {
                 />
                 <div className="flex gap-2">
                     <button
-                    onClick={createBudget}
+                    onClick={createNewBudget}
                     className="bg-green-500 text-white px-4 py-2 rounded hover:bg-green-600"
                     >
                     Submit

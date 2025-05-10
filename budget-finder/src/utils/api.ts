@@ -9,7 +9,7 @@ export interface UserData {
 export interface signInData {
     email: string;
     password: string;
-  }
+}
 
 export async function createUser(user: UserData) {
   const res = await fetch('http://localhost:5000/api/sign_up', {
@@ -109,4 +109,47 @@ export async function updatePassword(token: string, newPassword: string, oldPass
     return result;
 }
   
+export async function createBudget(token: string, name: string) {
+  const res = await fetch('http://localhost:5000/api/create_budget', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': token,
+    },
+    body: JSON.stringify({ budget_name: name }),
+  });
+
+  const result = await res.json();
+  if (!res.ok) throw new Error(result.error || 'Failed to create budget');
+  return result;
+}
+
+export async function getBudgets(token: string) {
+  const res = await fetch('http://localhost:5000/api/get_budgets', {
+    method: 'GET',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': token,
+    },
+  });
+
+  const result = await res.json();
+  if (!res.ok) throw new Error(result.error || 'Failed to fetch budgets');
+  return result;
+}
+
+export async function deleteBudget(token: string, name: string) {
+  const res = await fetch('http://localhost:5000/api/delete_budget', {
+    method: 'DELETE',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': token,
+    },
+    body: JSON.stringify({ budget_name: name }),
+  });
+
+  const result = await res.json();
+  if (!res.ok) throw new Error(result.error || 'Failed to delete budget');
+  return result;
+}
   
