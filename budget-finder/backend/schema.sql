@@ -14,3 +14,23 @@ CREATE TABLE IF NOT EXISTS budgets (
     name TEXT NOT NULL,
     UNIQUE(user_email, name) -- ensures no duplicate budget paths per user
 );
+
+CREATE TABLE IF NOT EXISTS budget_elements (
+    user_email TEXT NOT NULL,
+    budget_name TEXT NOT NULL,
+    name TEXT NOT NULL,
+    amount REAL NOT NULL DEFAULT 0,
+    parent_name TEXT,
+
+    PRIMARY KEY (user_email, budget_name, name),
+
+    FOREIGN KEY (user_email, budget_name)
+        REFERENCES budgets(user_email, name)
+        ON DELETE CASCADE,
+
+    FOREIGN KEY (user_email, budget_name, parent_name)
+        REFERENCES budget_elements(user_email, budget_name, name)
+        ON DELETE CASCADE
+);
+
+

@@ -4,93 +4,92 @@ import React, { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import NavbarSignedIn from '@/components/NavbarSignedIn';
+import {
+  createBudgetElement,
+  getBudgetElementsByParent,
+  deleteBudgetElement,
+  updateBudgetElementAmount,
+  getBudgetElementAmount,
+} from '@/utils/api';
 
 export default function BudgetPage() {
   const { slug } = useParams();
   const router = useRouter();
 
   const [totalAmount, setTotalAmount] = useState<number>(0);
-  const [elements, setElements] = useState<{ category: string; amount: number }[]>([]);
+  const [elements, setElements] = useState<{ name: string; amount: number }[]>([]);
   const [category, setCategory] = useState('');
   const [amount, setAmount] = useState('');
-  const [isEditingTotal, setIsEditingTotal] = useState(false);
   const [newTotal, setNewTotal] = useState('');
 
   const path = Array.isArray(slug) ? slug.join('/') : slug;
   const currentName = Array.isArray(slug) ? slug[slug.length - 1] : slug;
-  const localStorageKey = `budget-${path}`;
   const parentPath = Array.isArray(slug) && slug.length > 1 ? slug.slice(0, -1).join('/') : null;
-  const parentKey = parentPath ? `budget-${parentPath}` : null;
 
   useEffect(() => {
-    const stored = localStorage.getItem(localStorageKey);
-    if (stored) {
-      const parsed = JSON.parse(stored);
-      setTotalAmount(parsed.totalAmount || 0);
-      setElements(parsed.elements || []);
-    } else if (parentKey) {
-      const parent = localStorage.getItem(parentKey);
-      if (parent) {
-        const parsedParent = JSON.parse(parent);
-        const inherited = parsedParent.elements.find((e: any) => e.category === currentName);
-        if (inherited) {
-          const inheritedAmount = inherited.amount;
-  
-          // Save this inherited value into this budget's storage
-          const payload = JSON.stringify({ totalAmount: inheritedAmount, elements: [] });
-          localStorage.setItem(localStorageKey, payload);
-  
-          setTotalAmount(inheritedAmount);
-          setElements([]);
-        }
+    const fetchData = async () => {
+      const token = localStorage.getItem('token');
+      if (!token) return;
+
+      try {
+        // Get total amount for current budget element
+        const { amount } = await getBudgetElementAmount(token, slug[0], currentName);
+        setTotalAmount(amount);
+
+        // Get children of current budget element
+        const { elements } = await getBudgetElementsByParent(token, slug[0], currentName);
+        setElements(elements.map(e => ({ name: e.name, amount: e.amount })));
+      } catch (err) {
+        console.error(err);
       }
-    }
+    };
+
+    fetchData();
   }, [slug]);
-  
 
-  const saveToStorage = (
-    newElements: typeof elements,
-    newTotal: number,
-    propagateToParent = true
-  ) => {
-    const payload = JSON.stringify({ totalAmount: newTotal, elements: newElements });
-    localStorage.setItem(localStorageKey, payload);
+  const handleAddElement = async () => {
+    const token = localStorage.getItem('token');
+    if (!token) return;
 
-    // Propagate change to parent if needed
-    if (propagateToParent && parentKey) {
-      const parentRaw = localStorage.getItem(parentKey);
-      if (parentRaw) {
-        const parent = JSON.parse(parentRaw);
-        const updatedParentElements = (parent.elements || []).map((el: any) =>
-          el.category === currentName ? { ...el, amount: newTotal } : el
-        );
-        const updatedParent = {
-          ...parent,
-          elements: updatedParentElements,
-        };
-        localStorage.setItem(parentKey, JSON.stringify(updatedParent));
-      }
-    }
-  };
-
-  const addElement = () => {
     const trimmed = category.trim();
     const amt = parseFloat(amount);
     if (!trimmed || isNaN(amt)) return;
 
-    const updated = [...elements, { category: trimmed, amount: amt }];
-    setElements(updated);
-    setCategory('');
-    setAmount('');
-    saveToStorage(updated, totalAmount);
+    try {
+      await createBudgetElement(token, slug[0], trimmed, amt, currentName);
+      setElements([...elements, { name: trimmed, amount: amt }]);
+      setCategory('');
+      setAmount('');
+    } catch (err) {
+      console.error(err);
+    }
   };
 
-  const handleTotalSubmit = () => {
+  const handleTotalSubmit = async () => {
+    const token = localStorage.getItem('token');
+    if (!token) return;
+
     const parsed = parseFloat(newTotal);
     if (!isNaN(parsed)) {
-      setTotalAmount(parsed);
-      saveToStorage(elements, parsed);
-      setIsEditingTotal(false);
+      try {
+        await updateBudgetElementAmount(token, slug[0], currentName, parsed);
+        setTotalAmount(parsed);
+        setNewTotal('');
+      } catch (err) {
+        console.error(err);
+      }
+    }
+  };
+
+  const handleDeleteElement = async (elementName: string) => {
+    const token = localStorage.getItem('token');
+    if (!token) return;
+
+    try {
+      await deleteBudgetElement(token, slug[0], elementName);
+      setElements(elements.filter(el => el.name !== elementName));
+    } catch (err) {
+      console.error(err);
     }
   };
 
@@ -102,43 +101,22 @@ export default function BudgetPage() {
       <div className="max-w-xl text-gray-700 w-full">
         <button onClick={() => router.push(backPath)} className="mb-4 text-blue-600 hover:underline">⬅ Back</button>
         <h1 className="text-3xl font-bold mb-2">Budget: {currentName}</h1>
-  
+
         <div className="mb-4">
           <label className="block mb-1 font-medium">Total Amount:</label>
           <input
             type="number"
-            value={totalAmount}
-            onChange={(e) => {
-              const newTotal = parseFloat(e.target.value);
-              if (isNaN(newTotal)) return;
-            
-              setTotalAmount(newTotal);
-              saveToStorage(elements, newTotal);
-            
-              // Update parent layer
-              if (parentKey && currentName) {
-                const parentRaw = localStorage.getItem(parentKey);
-                if (parentRaw) {
-                  const parsedParent = JSON.parse(parentRaw);
-                  const updatedParentElements = parsedParent.elements.map((el: any) =>
-                    el.category === currentName ? { ...el, amount: newTotal } : el
-                  );
-                  const updatedParent = {
-                    totalAmount: parsedParent.totalAmount,
-                    elements: updatedParentElements,
-                  };
-                  localStorage.setItem(parentKey, JSON.stringify(updatedParent));
-                }
-              }
-            }}
-            
+            value={newTotal}
+            placeholder={totalAmount.toString()}
+            onChange={(e) => setNewTotal(e.target.value)}
+            onBlur={handleTotalSubmit}
             className="border px-3 py-1 rounded w-full"
           />
           <p className="text-sm text-gray-500 mt-1">
             Remaining: ${(totalAmount - elements.reduce((sum, el) => sum + el.amount, 0)).toFixed(2)}
           </p>
         </div>
-  
+
         <div className="mb-6">
           <h2 className="text-xl font-semibold mb-2">Add Budget Element</h2>
           <input
@@ -156,22 +134,28 @@ export default function BudgetPage() {
             className="border px-3 py-1 mr-2 rounded"
           />
           <button
-            onClick={addElement}
+            onClick={handleAddElement}
             className="bg-green-500 text-white px-4 py-1 rounded hover:bg-green-600"
           >
             Add
           </button>
         </div>
-  
+
         {elements.length > 0 && (
           <div>
             <h2 className="text-lg font-semibold mb-2">Sub-Budgets</h2>
             <ul>
               {elements.map((el, i) => (
-                <li key={i} className="mb-2">
-                  <Link href={`/budgets/${path}/${el.category}`} className="text-blue-500 hover:underline">
-                    {el.category} (${el.amount})
+                <li key={i} className="mb-2 flex justify-between items-center">
+                  <Link href={`/budgets/${path}/${el.name}`} className="text-blue-500 hover:underline">
+                    {el.name} (${el.amount})
                   </Link>
+                  <button
+                    onClick={() => handleDeleteElement(el.name)}
+                    className="text-red-500 hover:text-red-700 ml-2"
+                  >
+                    🗑️
+                  </button>
                 </li>
               ))}
             </ul>
@@ -180,5 +164,4 @@ export default function BudgetPage() {
       </div>
     </div>
   );
-  
 }

@@ -152,4 +152,134 @@ export async function deleteBudget(token: string, name: string) {
   if (!res.ok) throw new Error(result.error || 'Failed to delete budget');
   return result;
 }
-  
+
+export interface BudgetElement {
+  name: string;
+  amount: number;
+  parent_name: string | null;
+}
+
+export async function getBudgetElementsByParent(
+  token: string,
+  budget_name: string,
+  parent_name: string | null
+): Promise<{ elements: BudgetElement[] }> {
+  const res = await fetch('http://localhost:5000/api/get_budget_elements_by_parent', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': token,
+    },
+    body: JSON.stringify({ budget_name, parent_name }),
+  });
+
+  const result = await res.json();
+  if (!res.ok) throw new Error(result.error || 'Failed to fetch budget elements');
+
+  return result;
+}
+
+export interface BudgetElement {
+  name: string;
+  amount: number;
+  parent_name: string | null;
+}
+
+export async function createBudgetElement(
+  token: string,
+  budget_name: string,
+  element_name: string,
+  amount: number,
+  parent_name: string | null
+) {
+  const res = await fetch('http://localhost:5000/api/create_budget_element', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': token,
+    },
+    body: JSON.stringify({
+      budget_name,
+      element_name,
+      amount,
+      parent_name,
+    }),
+  });
+
+  const result = await res.json();
+  if (!res.ok) throw new Error(result.error || 'Failed to create budget element');
+  return result;
+}
+
+export async function deleteBudgetElement(
+  token: string,
+  budget_name: string,
+  element_name: string
+) {
+  try {
+    const response = await fetch('http://localhost:5000/api/delete_budget_element', {
+      method: 'DELETE',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': token,
+      },
+      body: JSON.stringify({
+        budget_name,
+        element_name,
+      }),
+    });
+
+    if (!response.ok) {
+      const errorData = await response.json();
+      throw new Error(errorData.error || 'Failed to delete budget element');
+    }
+
+    const data = await response.json();
+    return data;
+  } catch (error) {
+    throw new Error(error instanceof Error ? error.message : 'Unknown error');
+  }
+}
+
+export async function updateBudgetElementAmount(token: string, budgetName: string, elementName: string, newAmount: number) {
+  const res = await fetch('http://localhost:5000/api/update_budget_element_amount', {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': token,  // Pass token in header
+    },
+    body: JSON.stringify({
+      budget_name: budgetName,
+      element_name: elementName,
+      new_amount: newAmount,
+    }),
+  });
+
+  const result = await res.json();
+
+  if (!res.ok) throw new Error(result.error || 'Failed to update budget element amount');
+
+  return result;
+}
+
+export async function getBudgetElementAmount(
+  token: string,
+  budget_name: string,
+  element_name: string
+): Promise<{ amount: number }> {
+  const res = await fetch('http://localhost:5000/api/get_budget_element_amount', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': token,
+    },
+    body: JSON.stringify({
+      budget_name,
+      element_name,
+    }),
+  });
+
+  const result = await res.json();
+  if (!res.ok) throw new Error(result.error || 'Failed to fetch budget element amount');
+  return result;
+}

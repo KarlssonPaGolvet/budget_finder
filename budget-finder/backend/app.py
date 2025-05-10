@@ -255,14 +255,21 @@ def create_budget():
                 return jsonify({'error': 'Invalid token'}), 401
             email = result[0]
 
-            # Insert budget
+            # Insert into budgets
             cursor.execute("INSERT INTO budgets (user_email, name) VALUES (?, ?)", (email, budget_name))
 
+            # Insert top-level budget_element (same name as budget)
+            cursor.execute("""
+                INSERT INTO budget_elements (user_email, budget_name, name, amount, parent_name)
+                VALUES (?, ?, ?, ?, ?)
+            """, (email, budget_name, budget_name, 0, None))
+
             db.commit()
-            return jsonify({'message': 'Budget saved successfully'}), 201
+            return jsonify({'message': 'Budget and top-level element created successfully'}), 201
 
     except Exception as e:
         return jsonify({'error': str(e)}), 500
+
     
 @app.route('/api/get_budgets', methods=['GET'])
 def get_budgets():
@@ -312,14 +319,228 @@ def delete_budget():
                 return jsonify({'error': 'Invalid token'}), 401
             email = result[0]
 
-            # Delete budget
-            cursor.execute("DELETE FROM budgets WHERE user_email = ? AND name = ?", (email, budget_name))
-            db.commit()
+            # Delete all budget_elements associated with this budget
+            cursor.execute("""
+                DELETE FROM budget_elements 
+                WHERE user_email = ? AND budget_name = ?
+            """, (email, budget_name))
 
-            return jsonify({'message': 'Budget deleted successfully'}), 200
+            # Delete the budget itself
+            cursor.execute("""
+                DELETE FROM budgets 
+                WHERE user_email = ? AND name = ?
+            """, (email, budget_name))
+
+            db.commit()
+            return jsonify({'message': 'Budget and its elements deleted successfully'}), 200
 
     except Exception as e:
         return jsonify({'error': str(e)}), 500
+
+@app.route('/api/create_budget_element', methods=['POST'])
+def create_budget_element():
+    token = request.headers.get('Authorization')
+    data = request.json
+    budget_name = data.get('budget_name')
+    element_name = data.get('element_name')
+    amount = data.get('amount')
+    parent_name = data.get('parent_name')  # This can be None for top-level elements
+
+    if not token or not budget_name or not element_name or amount is None:
+        return jsonify({'error': 'Missing required fields'}), 400
+
+    try:
+        with sqlite3.connect(DATABASE) as db:
+            cursor = db.cursor()
+
+            # Get user email from token
+            cursor.execute("SELECT email FROM logged_in_users WHERE token = ?", (token,))
+            result = cursor.fetchone()
+            if not result:
+                return jsonify({'error': 'Invalid token'}), 401
+            email = result[0]
+
+            # Check if the budget exists for this user
+            cursor.execute("SELECT * FROM budgets WHERE user_email = ? AND name = ?", (email, budget_name))
+            if not cursor.fetchone():
+                return jsonify({'error': 'Budget not found'}), 404
+
+            # Insert new budget element into the 'budget_elements' table
+            cursor.execute("""
+                INSERT INTO budget_elements (user_email, budget_name, name, amount, parent_name)
+                VALUES (?, ?, ?, ?, ?)
+            """, (email, budget_name, element_name, amount, parent_name))
+
+            db.commit()
+            return jsonify({'message': 'Budget element created successfully'}), 201
+
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/get_budget_elements_by_parent', methods=['POST'])
+def get_budget_elements_by_parent():
+    token = request.headers.get('Authorization')
+    data = request.json
+    budget_name = data.get('budget_name')
+    parent_name = data.get('parent_name')
+
+    if not token or not budget_name or parent_name is None:
+        return jsonify({'error': 'Missing token, budget name, or parent name'}), 400
+
+    try:
+        with sqlite3.connect(DATABASE) as db:
+            cursor = db.cursor()
+
+            # Get user email from token
+            cursor.execute("SELECT email FROM logged_in_users WHERE token = ?", (token,))
+            result = cursor.fetchone()
+            if not result:
+                return jsonify({'error': 'Invalid token'}), 401
+            email = result[0]
+
+            # Fetch budget elements with the given parent_name
+            cursor.execute("""
+                SELECT name, amount, parent_name FROM budget_elements
+                WHERE user_email = ? AND budget_name = ? AND parent_name = ?
+            """, (email, budget_name, parent_name))
+
+            elements = cursor.fetchall()
+
+            return jsonify({
+                'elements': [
+                    {'name': name, 'amount': amount, 'parent_name': parent}
+                    for name, amount, parent in elements
+                ]
+            }), 200
+
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+@app.route('/api/delete_budget_element', methods=['DELETE'])
+def delete_budget_element():
+    token = request.headers.get('Authorization')
+    element_name = request.json.get('element_name')
+    budget_name = request.json.get('budget_name')
+
+    if not token or not element_name or not budget_name:
+        return jsonify({'error': 'Missing token, element name, or budget name'}), 400
+
+    try:
+        with sqlite3.connect(DATABASE) as db:
+            cursor = db.cursor()
+
+            # Get user email from token
+            cursor.execute("SELECT email FROM logged_in_users WHERE token = ?", (token,))
+            result = cursor.fetchone()
+            if not result:
+                return jsonify({'error': 'Invalid token'}), 401
+            email = result[0]
+
+            # Recursive function to delete child elements
+            def delete_children(element_name):
+                # Fetch all children of the given element
+                cursor.execute("""
+                    SELECT name FROM budget_elements
+                    WHERE user_email = ? AND budget_name = ? AND parent_name = ?
+                """, (email, budget_name, element_name))
+                children = cursor.fetchall()
+
+                for child in children:
+                    child_name = child[0]
+                    # Recursively delete each child
+                    delete_children(child_name)
+
+                    # Delete the child element
+                    cursor.execute("""
+                        DELETE FROM budget_elements
+                        WHERE user_email = ? AND budget_name = ? AND name = ?
+                    """, (email, budget_name, child_name))
+
+            # Start by deleting all child elements of the given element
+            delete_children(element_name)
+
+            # Finally, delete the parent element
+            cursor.execute("""
+                DELETE FROM budget_elements 
+                WHERE user_email = ? AND budget_name = ? AND name = ?
+            """, (email, budget_name, element_name))
+
+            db.commit()
+            return jsonify({'message': f'Budget element "{element_name}" and all its children deleted successfully'}), 200
+
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+@app.route('/api/update_budget_element_amount', methods=['PUT'])
+def update_budget_element_amount():
+    token = request.headers.get('Authorization')
+    data = request.json
+    budget_name = data.get('budget_name')
+    element_name = data.get('element_name')
+    new_amount = data.get('new_amount')
+
+    if not token or not budget_name or not element_name or new_amount is None:
+        return jsonify({'error': 'Missing token, budget name, element name, or new amount'}), 400
+
+    try:
+        with sqlite3.connect(DATABASE) as db:
+            cursor = db.cursor()
+
+            # Get user email from token
+            cursor.execute("SELECT email FROM logged_in_users WHERE token = ?", (token,))
+            result = cursor.fetchone()
+            if not result:
+                return jsonify({'error': 'Invalid token'}), 401
+            email = result[0]
+
+            # Update the budget element's amount
+            cursor.execute("""
+                UPDATE budget_elements 
+                SET amount = ? 
+                WHERE user_email = ? AND budget_name = ? AND name = ?
+            """, (new_amount, email, budget_name, element_name))
+
+            db.commit()
+            
+            return jsonify({'message': f'Amount for budget element "{element_name}" updated successfully'}), 200
+
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+@app.route('/api/get_budget_element_amount', methods=['POST'])
+def get_budget_element_amount():
+    token = request.headers.get('Authorization')
+    data = request.json
+    budget_name = data.get('budget_name')
+    element_name = data.get('element_name')
+
+    if not token or not budget_name or not element_name:
+        return jsonify({'error': 'Missing token, budget name, or element name'}), 400
+
+    try:
+        with sqlite3.connect(DATABASE) as db:
+            cursor = db.cursor()
+            cursor.execute("SELECT email FROM logged_in_users WHERE token = ?", (token,))
+            result = cursor.fetchone()
+            if not result:
+                return jsonify({'error': 'Invalid token'}), 401
+            email = result[0]
+
+            cursor.execute("""
+                SELECT amount FROM budget_elements
+                WHERE user_email = ? AND budget_name = ? AND name = ?
+            """, (email, budget_name, element_name))
+            result = cursor.fetchone()
+            if not result:
+                return jsonify({'error': 'Budget element not found'}), 404
+
+            amount = result[0]
+            return jsonify({'amount': amount}), 200
+
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
 
 if __name__ == '__main__':
     init_db()
