@@ -12,7 +12,8 @@ CREATE TABLE if NOT EXISTS logged_in_users(
 CREATE TABLE IF NOT EXISTS budgets (
     user_email TEXT NOT NULL REFERENCES users(email) ON DELETE CASCADE,
     name TEXT NOT NULL,
-    UNIQUE(user_email, name) -- ensures no duplicate budget paths per user
+    status TEXT NOT NULL DEFAULT 'private' CHECK (status IN ('private', 'public')),
+    UNIQUE(user_email, name)
 );
 
 CREATE TABLE IF NOT EXISTS budget_elements (
@@ -32,5 +33,20 @@ CREATE TABLE IF NOT EXISTS budget_elements (
         REFERENCES budget_elements(user_email, budget_name, name)
         ON DELETE CASCADE
 );
+
+CREATE TABLE IF NOT EXISTS budget_keywords (
+    user_email TEXT NOT NULL,
+    budget_name TEXT NOT NULL,
+    keyword TEXT NOT NULL,
+
+    FOREIGN KEY (user_email, budget_name)
+        REFERENCES budgets(user_email, name)
+        ON DELETE CASCADE,
+
+    UNIQUE (user_email, budget_name, keyword), -- avoid duplicates
+
+    CHECK (length(keyword) > 0) -- optional: ensure not empty
+);
+
 
 

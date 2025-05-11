@@ -283,3 +283,80 @@ export async function getBudgetElementAmount(
   if (!res.ok) throw new Error(result.error || 'Failed to fetch budget element amount');
   return result;
 }
+
+export async function replaceKeywords(
+  token: string,
+  budget_name: string,
+  keywords: string[]
+): Promise<{ message: string }> {
+  const res = await fetch('http://localhost:5000/api/replace_keywords', {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': token,
+    },
+    body: JSON.stringify({
+      budget_name,
+      keywords,
+    }),
+  });
+
+  const result = await res.json();
+  if (!res.ok) throw new Error(result.error || 'Failed to replace keywords');
+  return result;
+}
+
+export async function getKeywords(
+  token: string,
+  budget_name: string
+): Promise<{ keywords: string[] }> {
+  const res = await fetch('http://localhost:5000/api/get_keywords', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': token,
+    },
+    body: JSON.stringify({ budget_name }),
+  });
+
+  const result = await res.json();
+  if (!res.ok) throw new Error(result.error || 'Failed to fetch keywords');
+  return result;
+}
+
+export async function updateBudgetStatus(
+  token: string,
+  budget_name: string,
+  status: 'public' | 'private'
+): Promise<{ message: string }> {
+  const res = await fetch('http://localhost:5000/api/update_budget_status', {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': token,
+    },
+    body: JSON.stringify({ budget_name, status }),
+  });
+
+  const result = await res.json();
+  if (!res.ok) throw new Error(result.error || 'Failed to update budget status');
+  return result;
+}
+
+export async function getBudgetStatus(
+  token: string,
+  budget_name: string
+): Promise<{ status: 'public' | 'private' }> {
+  const res = await fetch('http://localhost:5000/api/get_budget_status', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': token,
+    },
+    body: JSON.stringify({ budget_name }),
+  });
+
+  const result = await res.json();
+  if (!res.ok) throw new Error(result.error || 'Failed to fetch budget status');
+  return result;
+}
