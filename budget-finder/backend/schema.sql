@@ -22,6 +22,7 @@ CREATE TABLE IF NOT EXISTS budget_elements (
     name TEXT NOT NULL,
     amount REAL NOT NULL DEFAULT 0,
     parent_name TEXT,
+    status TEXT NOT NULL DEFAULT 'private' CHECK (status IN ('private', 'public')),
 
     PRIMARY KEY (user_email, budget_name, name),
 

@@ -360,3 +360,49 @@ export async function getBudgetStatus(
   if (!res.ok) throw new Error(result.error || 'Failed to fetch budget status');
   return result;
 }
+
+export async function getBudgetElementStatus(
+  token: string,
+  budget_name: string,
+  element_name: string
+): Promise<{ status: 'private' | 'public' }> {
+  const res = await fetch('http://localhost:5000/api/get_budget_element_status', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': token,
+    },
+    body: JSON.stringify({
+      budget_name,
+      element_name,
+    }),
+  });
+
+  const result = await res.json();
+  if (!res.ok) throw new Error(result.error || 'Failed to fetch element status');
+  return result;
+}
+
+export async function updateBudgetElementStatus(
+  token: string,
+  budget_name: string,
+  element_name: string,
+  status: 'private' | 'public'
+): Promise<{ message: string }> {
+  const res = await fetch('http://localhost:5000/api/update_budget_element_status', {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': token,
+    },
+    body: JSON.stringify({
+      budget_name,
+      element_name,
+      status,
+    }),
+  });
+
+  const result = await res.json();
+  if (!res.ok) throw new Error(result.error || 'Failed to update element status');
+  return result;
+}
