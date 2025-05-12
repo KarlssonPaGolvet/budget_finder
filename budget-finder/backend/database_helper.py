@@ -1,16 +1,618 @@
 import sqlite3
-from flask import g
 import random
 import string
 
-DATABASE = "database.db"
+DATABASE = 'database.db'
 
-def get_database():
-    """ Gets the database """
-    db = getattr(g, 'db', None)
-    if db is None:
-        db = g.db = sqlite3.connect(DATABASE)
-    return db
+def init_db():
+    """
+    Initializes the SQLite database by executing the SQL schema from 'schema.sql'.
+    This creates the necessary tables if they do not already exist.
+    """
+    with sqlite3.connect(DATABASE) as db:
+        with open('schema.sql', 'r') as f:
+            db.executescript(f.read())
 
 def generate_token(length=36):
+    """
+    Generates a random alphanumeric token of the specified length.
+
+    Args:
+        length (int): Length of the token. Default is 36.
+
+    Returns:
+        str: A random string of letters and digits.
+    """
     return ''.join(random.choices(string.ascii_letters + string.digits, k=length))
+
+def get_user_by_email(email):
+    """
+    Retrieves a user record from the 'users' table based on the provided email.
+
+    Args:
+        email (str): The user's email address.
+
+    Returns:
+        tuple or None: A tuple containing the user's row data, or None if not found.
+    """
+    with sqlite3.connect(DATABASE) as db:
+        cursor = db.cursor()
+        cursor.execute("SELECT * FROM users WHERE email = ?", (email,))
+        return cursor.fetchone()
+
+def get_user_by_username(username):
+    """
+    Retrieves a user record from the 'users' table based on the provided username.
+
+    Args:
+        username (str): The user's chosen username.
+
+    Returns:
+        tuple or None: A tuple containing the user's row data, or None if not found.
+    """
+    with sqlite3.connect(DATABASE) as db:
+        cursor = db.cursor()
+        cursor.execute("SELECT * FROM users WHERE username = ?", (username,))
+        return cursor.fetchone()
+
+def insert_user(email, username, password):
+    """
+    Inserts a new user into the 'users' table with the provided email, username, and password.
+
+    Args:
+        email (str): The user's email address.
+        username (str): The user's chosen username.
+        password (str): The user's password (should already be hashed if applicable).
+
+    Returns:
+        None
+    """
+    with sqlite3.connect(DATABASE) as db:
+        cursor = db.cursor()
+        cursor.execute("INSERT INTO users (email, username, password) VALUES (?, ?, ?)", (email, username, password))
+        db.commit()
+
+def get_token(email):
+    """
+    Retrieves the authentication token for a user based on their email.
+
+    Args:
+        email (str): The user's email address.
+
+    Returns:
+        str or None: The user's token if found, otherwise None.
+    """
+    with sqlite3.connect(DATABASE) as db:
+        cursor = db.cursor()
+        cursor.execute("SELECT token FROM logged_in_users WHERE email = ?", (email,))
+        result = cursor.fetchone()
+        return result[0] if result else None
+
+def insert_token(email, token):
+    """
+    Inserts a new token into the 'logged_in_users' table for the specified email.
+
+    Args:
+        email (str): The user's email address.
+        token (str): The authentication token to store.
+
+    Returns:
+        None
+    """
+    with sqlite3.connect(DATABASE) as db:
+        cursor = db.cursor()
+        cursor.execute("INSERT INTO logged_in_users (email, token) VALUES (?, ?)", (email, token))
+        db.commit()
+
+def validate_login(email, password):
+    """
+    Validates user credentials by checking if a user with the given email and password exists.
+
+    Args:
+        email (str): The user's email address.
+        password (str): The user's password.
+
+    Returns:
+        bool: True if credentials are valid, False otherwise.
+    """
+    with sqlite3.connect(DATABASE) as db:
+        cursor = db.cursor()
+        cursor.execute("SELECT * FROM users WHERE email = ? AND password = ?", (email, password))
+        return cursor.fetchone() is not None
+
+def delete_logged_in_user(token):
+    """
+    Deletes a logged-in user session based on the authentication token.
+
+    Args:
+        token (str): The user's authentication token.
+
+    Returns:
+        str or None: The email of the deleted user if found, otherwise None.
+    """
+    with sqlite3.connect(DATABASE) as db:
+        cursor = db.cursor()
+        cursor.execute("SELECT email FROM logged_in_users WHERE token = ?", (token,))
+        result = cursor.fetchone()
+        if not result:
+            return None
+        email = result[0]
+        cursor.execute("DELETE FROM logged_in_users WHERE token = ?", (token,))
+        db.commit()
+        return email
+
+def get_email_by_token(token):
+    """
+    Retrieves the email address associated with a given authentication token.
+
+    Args:
+        token (str): The authentication token.
+
+    Returns:
+        str or None: The user's email if found, otherwise None.
+    """
+    with sqlite3.connect(DATABASE) as db:
+        cursor = db.cursor()
+        cursor.execute("SELECT email FROM logged_in_users WHERE token = ?", (token,))
+        result = cursor.fetchone()
+        return result[0] if result else None
+
+def get_user_info(email):
+    """
+    Retrieves a user's email and username based on their email address.
+
+    Args:
+        email (str): The user's email address.
+
+    Returns:
+        tuple or None: A tuple (email, username) if the user exists, otherwise None.
+    """
+    with sqlite3.connect(DATABASE) as db:
+        cursor = db.cursor()
+        cursor.execute("SELECT email, username FROM users WHERE email = ?", (email,))
+        return cursor.fetchone()
+
+def update_username_db(email, new_username):
+    """
+    Updates the username of a user identified by their email address.
+
+    Args:
+        email (str): The user's email address.
+        new_username (str): The new username to be set.
+
+    Returns:
+        None
+    """
+    with sqlite3.connect(DATABASE) as db:
+        cursor = db.cursor()
+        cursor.execute("UPDATE users SET username = ? WHERE email = ?", (new_username, email))
+        db.commit()
+
+def get_user_password(email):
+    """
+    Retrieves the password associated with a user's email.
+
+    Args:
+        email (str): The user's email address.
+
+    Returns:
+        str or None: The password if found, otherwise None.
+    """
+    with sqlite3.connect(DATABASE) as db:
+        cursor = db.cursor()
+        cursor.execute("SELECT password FROM users WHERE email = ?", (email,))
+        result = cursor.fetchone()
+        return result[0] if result else None
+
+def update_password_db(email, new_password):
+    """
+    Updates a user's password in the database.
+
+    Args:
+        email (str): The user's email address.
+        new_password (str): The new password to be stored.
+
+    Returns:
+        None
+    """
+    with sqlite3.connect(DATABASE) as db:
+        cursor = db.cursor()
+        cursor.execute("UPDATE users SET password = ? WHERE email = ?", (new_password, email))
+        db.commit()
+
+def create_budget(email, budget_name):
+    """
+    Creates a new budget and its top-level budget element for a user.
+
+    Args:
+        email (str): The user's email address.
+        budget_name (str): The name of the budget.
+
+    Returns:
+        None
+    """
+    with sqlite3.connect(DATABASE) as db:
+        cursor = db.cursor()
+        cursor.execute("INSERT INTO budgets (user_email, name) VALUES (?, ?)", (email, budget_name))
+        cursor.execute("""
+            INSERT INTO budget_elements (user_email, budget_name, name, amount, parent_name)
+            VALUES (?, ?, ?, ?, ?)
+        """, (email, budget_name, budget_name, 0, None))
+        db.commit()
+
+def get_user_budgets(email):
+    """
+    Retrieves the list of budget names associated with a user.
+
+    Args:
+        email (str): The user's email address.
+
+    Returns:
+        list of str: A list of budget names.
+    """
+    with sqlite3.connect(DATABASE) as db:
+        cursor = db.cursor()
+        cursor.execute("SELECT name FROM budgets WHERE user_email = ?", (email,))
+        return [row[0] for row in cursor.fetchall()]
+
+def delete_budget_and_elements(email, budget_name):
+    """
+    Deletes a budget and all associated budget elements for a user.
+
+    Args:
+        email (str): The user's email address.
+        budget_name (str): The name of the budget to delete.
+
+    Returns:
+        None
+    """
+    with sqlite3.connect(DATABASE) as db:
+        cursor = db.cursor()
+        cursor.execute("DELETE FROM budget_elements WHERE user_email = ? AND budget_name = ?", (email, budget_name))
+        cursor.execute("DELETE FROM budgets WHERE user_email = ? AND name = ?", (email, budget_name))
+        db.commit()
+
+def insert_budget_element(email, budget_name, element_name, amount, parent_name):
+    """
+    Inserts a new budget element into the 'budget_elements' table.
+
+    Args:
+        email (str): The user's email address.
+        budget_name (str): The name of the budget this element belongs to.
+        element_name (str): The name of the budget element.
+        amount (float): The amount assigned to this element.
+        parent_name (str or None): The name of the parent element (None if top-level).
+
+    Returns:
+        None
+    """
+    with sqlite3.connect(DATABASE) as db:
+        cursor = db.cursor()
+        cursor.execute("""
+            INSERT INTO budget_elements (user_email, budget_name, name, amount, parent_name)
+            VALUES (?, ?, ?, ?, ?)
+        """, (email, budget_name, element_name, amount, parent_name))
+        db.commit()
+
+def budget_exists(email, budget_name):
+    """
+    Checks whether a budget exists for the specified user.
+
+    Args:
+        email (str): The user's email address.
+        budget_name (str): The name of the budget to check.
+
+    Returns:
+        bool: True if the budget exists, False otherwise.
+    """
+    with sqlite3.connect(DATABASE) as db:
+        cursor = db.cursor()
+        cursor.execute("SELECT * FROM budgets WHERE user_email = ? AND name = ?", (email, budget_name))
+        return cursor.fetchone() is not None
+
+def get_budget_elements_by_parent(email, budget_name, parent_name):
+    """
+    Retrieves budget elements under a specific parent element for a given budget.
+
+    Args:
+        email (str): The user's email address.
+        budget_name (str): The name of the budget.
+        parent_name (str): The name of the parent budget element.
+
+    Returns:
+        list of tuples: Each tuple contains (name, amount, parent_name, status) of a child element.
+    """
+    with sqlite3.connect(DATABASE) as db:
+        cursor = db.cursor()
+        cursor.execute("""
+            SELECT name, amount, parent_name, status FROM budget_elements
+            WHERE user_email = ? AND budget_name = ? AND parent_name = ?
+        """, (email, budget_name, parent_name))
+        return cursor.fetchall()
+
+def delete_budget_element_recursive(email, budget_name, element_name):
+    """
+    Recursively deletes a budget element and all of its descendant elements from the database.
+
+    Args:
+        email (str): The user's email address.
+        budget_name (str): The name of the budget.
+        element_name (str): The name of the budget element to delete.
+
+    Returns:
+        None
+    """
+    with sqlite3.connect(DATABASE) as db:
+        cursor = db.cursor()
+
+        def delete_children(name):
+            cursor.execute("""
+                SELECT name FROM budget_elements
+                WHERE user_email = ? AND budget_name = ? AND parent_name = ?
+            """, (email, budget_name, name))
+            children = cursor.fetchall()
+            for child_name, in children:
+                delete_children(child_name)
+                cursor.execute("""
+                    DELETE FROM budget_elements
+                    WHERE user_email = ? AND budget_name = ? AND name = ?
+                """, (email, budget_name, child_name))
+
+        delete_children(element_name)
+        cursor.execute("""
+            DELETE FROM budget_elements
+            WHERE user_email = ? AND budget_name = ? AND name = ?
+        """, (email, budget_name, element_name))
+        db.commit()
+
+def update_budget_element_amount_db(email, budget_name, element_name, new_amount):
+    """
+    Updates the amount for a specific budget element.
+
+    Args:
+        email (str): The user's email address.
+        budget_name (str): The name of the budget.
+        element_name (str): The name of the budget element to update.
+        new_amount (float): The new amount to assign.
+
+    Returns:
+        None
+    """
+    with sqlite3.connect(DATABASE) as db:
+        cursor = db.cursor()
+        cursor.execute("""
+            UPDATE budget_elements SET amount = ?
+            WHERE user_email = ? AND budget_name = ? AND name = ?
+        """, (new_amount, email, budget_name, element_name))
+        db.commit()
+
+def get_budget_element_amount(email, budget_name, element_name):
+    """
+    Retrieves the amount assigned to a specific budget element.
+
+    Args:
+        email (str): The user's email address.
+        budget_name (str): The name of the budget.
+        element_name (str): The name of the budget element.
+
+    Returns:
+        float or None: The amount if found, otherwise None.
+    """
+    with sqlite3.connect(DATABASE) as db:
+        cursor = db.cursor()
+        cursor.execute("""
+            SELECT amount FROM budget_elements
+            WHERE user_email = ? AND budget_name = ? AND name = ?
+        """, (email, budget_name, element_name))
+        result = cursor.fetchone()
+        return result[0] if result else None
+
+def replace_keywords(email, budget_name, new_keywords):
+    """
+    Replaces all keywords associated with a specific budget.
+
+    Args:
+        email (str): The user's email address.
+        budget_name (str): The name of the budget.
+        new_keywords (list of str): The new list of keywords to associate.
+
+    Raises:
+        ValueError: If more than 10 keywords are provided.
+
+    Returns:
+        None
+    """
+    if len(new_keywords) > 10:
+        raise ValueError("Maximum of 10 keywords allowed.")
+    with sqlite3.connect(DATABASE) as db:
+        cursor = db.cursor()
+        cursor.execute("""
+            DELETE FROM budget_keywords
+            WHERE user_email = ? AND budget_name = ?
+        """, (email, budget_name))
+        for keyword in new_keywords:
+            if keyword.strip():
+                cursor.execute("""
+                    INSERT INTO budget_keywords (user_email, budget_name, keyword)
+                    VALUES (?, ?, ?)
+                """, (email, budget_name, keyword.strip()))
+        db.commit()
+
+def get_keywords(email, budget_name):
+    """
+    Retrieves all keywords associated with a specific budget.
+
+    Args:
+        email (str): The user's email address.
+        budget_name (str): The name of the budget.
+
+    Returns:
+        list of str: A list of keywords.
+    """
+    with sqlite3.connect(DATABASE) as db:
+        cursor = db.cursor()
+        cursor.execute("""
+            SELECT keyword FROM budget_keywords
+            WHERE user_email = ? AND budget_name = ?
+        """, (email, budget_name))
+        return [row[0] for row in cursor.fetchall()]
+
+def update_budget_status(email, budget_name, status):
+    """
+    Updates the visibility status (public/private) of a budget.
+
+    Args:
+        email (str): The user's email address.
+        budget_name (str): The name of the budget.
+        status (str): The new status ('public' or 'private').
+
+    Returns:
+        None
+    """
+    with sqlite3.connect(DATABASE) as db:
+        cursor = db.cursor()
+        cursor.execute("""
+            UPDATE budgets SET status = ?
+            WHERE user_email = ? AND name = ?
+        """, (status, email, budget_name))
+        db.commit()
+
+def get_budget_status(email, budget_name):
+    """
+    Retrieves the current visibility status of a budget.
+
+    Args:
+        email (str): The user's email address.
+        budget_name (str): The name of the budget.
+
+    Returns:
+        str or None: The status ('public' or 'private') if found, otherwise None.
+    """
+    with sqlite3.connect(DATABASE) as db:
+        cursor = db.cursor()
+        cursor.execute("""
+            SELECT status FROM budgets WHERE user_email = ? AND name = ?
+        """, (email, budget_name))
+        result = cursor.fetchone()
+        return result[0] if result else None
+
+def get_budget_element_status(email, budget_name, element_name):
+    """
+    Retrieves the visibility status of a specific budget element.
+
+    Args:
+        email (str): The user's email address.
+        budget_name (str): The name of the budget.
+        element_name (str): The name of the budget element.
+
+    Returns:
+        str or None: The status ('public' or 'private') if found, otherwise None.
+    """
+    with sqlite3.connect(DATABASE) as db:
+        cursor = db.cursor()
+        cursor.execute("""
+            SELECT status FROM budget_elements
+            WHERE user_email = ? AND budget_name = ? AND name = ?
+        """, (email, budget_name, element_name))
+        result = cursor.fetchone()
+        return result[0] if result else None
+
+def update_budget_element_status(email, budget_name, element_name, status):
+    """
+    Updates the visibility status (public/private) of a specific budget element.
+
+    Args:
+        email (str): The user's email address.
+        budget_name (str): The name of the budget.
+        element_name (str): The name of the budget element.
+        status (str): The new status ('public' or 'private') to set.
+
+    Returns:
+        None
+    """
+    with sqlite3.connect(DATABASE) as db:
+        cursor = db.cursor()
+        cursor.execute("""
+            UPDATE budget_elements
+            SET status = ?
+            WHERE user_email = ? AND budget_name = ? AND name = ?
+        """, (status, email, budget_name, element_name))
+        db.commit()
+
+def get_element_parent_and_status(email, budget_name, name):
+    """
+    Retrieves the parent name and the visibility status of that parent
+    for a given budget element.
+
+    Args:
+        email (str): The user's email address.
+        budget_name (str): The name of the budget.
+        name (str): The name of the current budget element.
+
+    Returns:
+        tuple or None: A tuple (parent_name, parent_status) if the parent exists, otherwise None.
+    """
+    with sqlite3.connect(DATABASE) as db:
+        cursor = db.cursor()
+        # First get the parent name of the current element
+        cursor.execute("""
+            SELECT parent_name FROM budget_elements
+            WHERE user_email = ? AND budget_name = ? AND name = ?
+        """, (email, budget_name, name))
+        result = cursor.fetchone()
+        if not result:
+            return None
+        parent_name = result[0]
+
+        if not parent_name:
+            return None
+
+        # Now fetch the status of that parent
+        cursor.execute("""
+            SELECT status FROM budget_elements
+            WHERE user_email = ? AND budget_name = ? AND name = ?
+        """, (email, budget_name, parent_name))
+        result = cursor.fetchone()
+        if not result:
+            return None
+
+        parent_status = result[0]
+        return parent_name, parent_status
+
+def set_all_children_private(email, budget_name, parent_name, cursor=None):
+    """
+    Recursively sets all child elements of a given budget element to 'private' status.
+
+    Args:
+        email (str): The user's email address.
+        budget_name (str): The name of the budget.
+        parent_name (str): The name of the parent element whose children should be updated.
+        cursor (sqlite3.Cursor, optional): Existing cursor for reuse. If not provided, one will be created.
+
+    Returns:
+        None
+    """
+    close_db = False
+
+    if cursor is None:
+        db = sqlite3.connect(DATABASE)
+        cursor = db.cursor()
+        close_db = True
+
+    cursor.execute("""
+        SELECT name FROM budget_elements
+        WHERE user_email = ? AND budget_name = ? AND parent_name = ?
+    """, (email, budget_name, parent_name))
+    children = cursor.fetchall()
+
+    for (child_name,) in children:
+        cursor.execute("""
+            UPDATE budget_elements
+            SET status = 'private'
+            WHERE user_email = ? AND budget_name = ? AND name = ?
+        """, (email, budget_name, child_name))
+        set_all_children_private(email, budget_name, child_name, cursor)
+
+    if close_db:
+        db.commit()
+        db.close()

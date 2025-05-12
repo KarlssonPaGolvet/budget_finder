@@ -41,7 +41,7 @@ export async function signIn(user: signInData) {
 
 export const deleteUser = async (token: string) => {
     try {
-      const response = await fetch('http://localhost:5000/api/delete', {
+      const response = await fetch('http://localhost:5000/api/sign_out', {
         method: 'DELETE',
         headers: {
           'Content-Type': 'application/json',

@@ -1,872 +1,711 @@
-import sqlite3
 from flask import Flask, request, jsonify
 from flask_cors import CORS
-import database_helper
+from database_helper import *
 
 app = Flask(__name__)
 CORS(app)
 
-DATABASE = 'database.db'
-
-def init_db():
-    with sqlite3.connect(DATABASE) as db:
-        with open('schema.sql', 'r') as f:
-            db.executescript(f.read())
-
-def replace_keywords(email, budget_name, new_keywords):
-    if len(new_keywords) > 10:
-        raise ValueError("Maximum of 10 keywords allowed.")
-
-    with sqlite3.connect(DATABASE) as db:
-        cursor = db.cursor()
-
-        # Delete existing keywords
-        cursor.execute("""
-            DELETE FROM budget_keywords
-            WHERE user_email = ? AND budget_name = ?
-        """, (email, budget_name))
-
-        # Insert new keywords
-        for keyword in new_keywords:
-            if keyword.strip():  # Avoid empty strings
-                cursor.execute("""
-                    INSERT INTO budget_keywords (user_email, budget_name, keyword)
-                    VALUES (?, ?, ?)
-                """, (email, budget_name, keyword.strip()))
-
-        db.commit()
-
-
 @app.route('/api/sign_up', methods=['POST'])
-def add_user():
+def sign_up_route():
+    """
+    Handles user sign-up by registering a new user in the database.
+
+    Expects:
+        JSON body with 'email', 'username', and 'password'.
+
+    Returns:
+        201 Created: If the user was successfully registered.
+        400 Bad Request: If any required field is missing.
+        409 Conflict: If the email or username already exists.
+    """
     data = request.get_json()
     email = data.get('email')
     username = data.get('username')
     password = data.get('password')
 
     if not email or not username or not password:
-        return jsonify({'error': 'Missing required fields'}), 400
+        return jsonify({'error': "Missing email, username or password"}), 400
 
-    try:
-        with sqlite3.connect(DATABASE) as db:
-            cursor = db.cursor()
+    if get_user_by_email(email):
+        return jsonify({'error': "Email already exists"}), 409
+    if get_user_by_username(username):
+        return jsonify({'error': "Username already taken"}), 409
 
-            # Check if email exists
-            cursor.execute("SELECT * FROM users WHERE email = ?", (email,))
-            if cursor.fetchone():
-                return jsonify({'error': 'Email already exists'}), 200
-            
-            # Check if username exists
-            cursor.execute("SELECT * FROM users WHERE username = ?", (username,))
-            if cursor.fetchone():
-                return jsonify({'error': 'Username already taken'}), 20
+    insert_user(email, username, password)
+    return jsonify({'message': "Successfully created a new user"}), 201
 
-            # Insert new user
-            cursor.execute(
-                "INSERT INTO users (email, username, password) VALUES (?, ?, ?)",
-                (email, username, password)
-            )
-            db.commit()
-            return jsonify({'message': 'User created successfully'}), 201
-
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
-    
 @app.route('/api/sign_in', methods=['POST'])
-def sign_in():
+def sign_in_route():
+    """
+    Authenticates a user and returns an access token.
+
+    Expects:
+        JSON body with 'email' and 'password'.
+
+    Returns:
+        200 OK: If login is successful, with a token in the response body.
+        400 Bad Request: If required fields are missing.
+        401 Unauthorized: If login credentials are incorrect.
+    """
     data = request.get_json()
     email = data.get('email')
     password = data.get('password')
 
     if not email or not password:
-        return jsonify({'error': 'Missing required fields'}), 400
+        return jsonify({'error': "Missing email or password"}), 400
 
-    try:
-        with sqlite3.connect(DATABASE) as db:
-            cursor = db.cursor()
+    if not validate_login(email, password):
+        return jsonify({'error': "Wrong email or password"}), 401
 
-            # Check if email exists
-            cursor.execute("SELECT * FROM users WHERE email = ?", (email,))
-            if not cursor.fetchone():
-                return jsonify({'error': 'Wrong email or password'}), 400
-            
-            # Check if password exists
-            cursor.execute("SELECT * FROM users WHERE password = ?", (password,))
-            if not cursor.fetchone():
-                return jsonify({'error': 'Wrong email or password'}), 400
-            
-
-            cursor.execute("SELECT * FROM logged_in_users WHERE email = ?", (email,))
-            if not cursor.fetchone():
-                token = database_helper.generate_token()
-
-                # Insert new user
-                cursor.execute(
-                    "INSERT INTO logged_in_users (email, token) VALUES (?, ?)",
-                    (email, token)
-                )
-                db.commit()
-            return jsonify({'data': token, 'message': 'User successfully signed in'}), 201
-
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
-
-@app.route('/api/delete', methods=['DELETE'])
-def delete_user():
-    token = request.headers.get('Authorization')
-
+    token = get_token(email)
     if not token:
-        return jsonify({'error': 'Error occured'}), 400
+        token = generate_token()
+        insert_token(email, token)
 
-    try:
-        with sqlite3.connect(DATABASE) as db:
-            cursor = db.cursor()
+    return jsonify({'data': token, 'message': "Successfully signed in"}), 200
 
-            # Check if user exists
-            cursor.execute("SELECT * FROM logged_in_users WHERE token = ?", (token,))
-            existing_user = cursor.fetchone()
+@app.route('/api/sign_out', methods=['DELETE'])
+def sign_out_route():
+    """
+    Logs out a user by deleting their token from the session table.
 
-            if not existing_user:
-                return jsonify({'error': 'User not found'}), 404
+    Requires:
+        'Authorization' header with the user's token.
 
-            # Delete the user
-            cursor.execute("DELETE FROM logged_in_users WHERE token = ?", (token,))
-            db.commit()
-            
-            return jsonify({'message': f'User with email {existing_user[0]} has been deleted successfully'}), 200
+    Returns:
+        200 OK: If the user was successfully signed out.
+        401 Unauthorized: If the token is missing.
+        404 Not Found: If the token is invalid or the user does not exist.
+    """
+    token = request.headers.get('Authorization')
+    if not token:
+        return jsonify({'error': "Missing token"}), 401
 
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
+    email = delete_logged_in_user(token)
+    if not email:
+        return jsonify({'error': "User not found"}), 404
+
+    return jsonify({'message': f"User with email {email} has been deleted successfully"}), 200
 
 @app.route('/api/get_user_data', methods=['GET'])
-def get_user_data():
+def get_user_data_route():
+    """
+    Retrieves the authenticated user's email and username.
+
+    Requires:
+        'Authorization' header with a valid token.
+
+    Returns:
+        200 OK: On success, returns user email and username.
+        400 Bad Request: If token is missing.
+        401 Unauthorized: If token is invalid.
+        404 Not Found: If the user does not exist.
+    """
     token = request.headers.get('Authorization')
-    print(token)
     if not token:
-        return jsonify({'error': 'Token required'}), 400
+        return jsonify({'error': "Missing token"}), 400
 
-    try:
-        with sqlite3.connect(DATABASE) as db:
-            cursor = db.cursor()
+    email = get_email_by_token(token)
+    if not email:
+        return jsonify({'error': "Invalid token"}), 401
 
-            # Find email linked to token
-            cursor.execute("SELECT email FROM logged_in_users WHERE token = ?", (token,))
-            result = cursor.fetchone()
+    user = get_user_info(email)
+    if not user:
+        return jsonify({'error': "User not found"}), 404
 
-            # Token is invalid
-            if not result:
-                return jsonify({'error': 'Invalid token'}), 401
-
-            email = result[0]
-
-            # Get email and username of the user
-            cursor.execute("SELECT email, username FROM users WHERE email = ?", (email,))
-            user = cursor.fetchone()
-
-            # User not found
-            if not user:
-                return jsonify({'error': 'User not found'}), 404
-
-            return jsonify({
-                'email': user[0],
-                'username': user[1]
-            }), 200
-
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
+    return jsonify({'message': "Succesfully retreived user data", 'email': user[0], 'username': user[1]}), 200
 
 @app.route('/api/update_username', methods=['PUT'])
-def update_username():
+def update_username_route():
+    """
+    Updates the username of the authenticated user.
+
+    Requires:
+        'Authorization' header with a valid token.
+        JSON body with 'username' (the new desired username).
+
+    Returns:
+        200 OK: If the username was successfully updated.
+        400 Bad Request: If token or new username is missing, or username is already taken.
+        401 Unauthorized: If the token is invalid.
+    """
     token = request.headers.get('Authorization')
-    new_username = request.json.get('username')  # Get the new username from the request body
+    new_username = request.json.get('username')
 
     if not token:
-        return jsonify({'error': 'Token required'}), 400
+        return jsonify({'error': "Missing token"}), 400
     if not new_username:
-        return jsonify({'error': 'New username is required'}), 400
+        return jsonify({'error': "New username is required"}), 400
 
-    try:
-        with sqlite3.connect(DATABASE) as db:
-            cursor = db.cursor()
+    email = get_email_by_token(token)
+    if not email:
+        return jsonify({'error': "Invalid token"}), 401
 
-            # Find email linked to token
-            cursor.execute("SELECT email FROM logged_in_users WHERE token = ?", (token,))
-            result = cursor.fetchone()
+    if get_user_by_username(new_username):
+        return jsonify({'error': "Username already taken"}), 400
 
-            # Token is invalid
-            if not result:
-                return jsonify({'error': 'Invalid token'}), 401
-
-            email = result[0]
-
-            # Check if the new username already exists
-            cursor.execute("SELECT * FROM users WHERE username = ?", (new_username,))
-            if cursor.fetchone():
-                return jsonify({'error': 'Username already taken'}), 400
-
-            # Update the username in the 'users' table
-            cursor.execute("UPDATE users SET username = ? WHERE email = ?", (new_username, email))
-            db.commit()
-
-            return jsonify({'message': 'Username updated successfully'}), 200
-
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
+    update_username_db(email, new_username)
+    return jsonify({'message': "Username updated successfully"}), 200
 
 @app.route('/api/update_password', methods=['PUT'])
-def update_password():
+def update_password_route():
+    """
+    Updates the password for the authenticated user.
+
+    Requires:
+        'Authorization' header with a valid token.
+        JSON body with 'new_password' and 'old_password'.
+
+    Returns:
+        200 OK: If the password was updated successfully.
+        400 Bad Request: If required fields are missing or new password matches old one.
+        401 Unauthorized: If token is invalid.
+        404 Not Found: If the user does not exist.
+    """
     token = request.headers.get('Authorization')
     new_password = request.json.get('new_password')
     old_password = request.json.get('old_password')
 
     if not token:
-        return jsonify({'error': 'Token required'}), 400
+        return jsonify({'error': "Missing token"}), 400
     if not new_password:
-        return jsonify({'error': 'New password is required'}), 400
+        return jsonify({'error': "New password is required"}), 400
     if not old_password:
-        return jsonify({'error': 'Old password is required'}), 400
+        return jsonify({'error': "Old password is required"}), 400
     if new_password == old_password:
-        return jsonify({'error': 'New password cannot be the same as old password'}), 400
-    
-    try:
-        with sqlite3.connect(DATABASE) as db:
-            cursor = db.cursor()
+        return jsonify({'error': "New password cannot be the same as old password"}), 400
 
-            # Find email linked to token
-            cursor.execute("SELECT email FROM logged_in_users WHERE token = ?", (token,))
-            result = cursor.fetchone()
+    email = get_email_by_token(token)
+    if not email:
+        return jsonify({'error': "Invalid token"}), 401
 
-            if not result:
-                return jsonify({'error': 'Invalid token'}), 401
-            email = result[0]
-            
-            # Find password linked to email
-            cursor.execute("SELECT password FROM users WHERE email = ?", (email,))
-            result = cursor.fetchone()
+    current_password = get_user_password(email)
+    if not current_password:
+        return jsonify({'error': "User not found"}), 404
 
-            # User not found
-            if not result:
-                return jsonify({'error': 'User not found'}), 404
-            password = result[0]
+    if current_password != old_password:
+        return jsonify({'error': "Old password is incorrect"}), 400
 
-            # Check if the old password matches is correct
-            if password != old_password:
-                return jsonify({'error': 'Old password is incorrect'}), 400
-
-            # Update the username in the 'users' table
-            cursor.execute("UPDATE users SET password = ? WHERE email = ?", (new_password, email))
-            db.commit()
-            return jsonify({'message': 'Username updated successfully'}), 200
-
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
+    update_password_db(email, new_password)
+    return jsonify({'message': "Password updated successfully"}), 200
 
 @app.route('/api/create_budget', methods=['POST'])
-def create_budget():
+def create_new_budget_route():
+    """
+    Creates a new budget for the authenticated user and adds a top-level element with the same name.
+
+    Requires:
+        'Authorization' header with a valid token.
+        JSON body with 'budget_name'.
+
+    Returns:
+        201 Created: If the budget was successfully created.
+        400 Bad Request: If token or budget name is missing.
+        401 Unauthorized: If the token is invalid.
+    """
     token = request.headers.get('Authorization')
-    budget_name = request.json.get('budget_name')
-    if not token or not budget_name:
-        return jsonify({'error': 'Missing token or budget name'}), 400
+    name = request.json.get('budget_name')
 
-    try:
-        with sqlite3.connect(DATABASE) as db:
-            cursor = db.cursor()
-
-            # Get user email from token
-            cursor.execute("SELECT email FROM logged_in_users WHERE token = ?", (token,))
-            result = cursor.fetchone()
-            if not result:
-                return jsonify({'error': 'Invalid token'}), 401
-            email = result[0]
-
-            # Insert into budgets
-            cursor.execute("INSERT INTO budgets (user_email, name) VALUES (?, ?)", (email, budget_name))
-
-            # Insert top-level budget_element (same name as budget)
-            cursor.execute("""
-                INSERT INTO budget_elements (user_email, budget_name, name, amount, parent_name)
-                VALUES (?, ?, ?, ?, ?)
-            """, (email, budget_name, budget_name, 0, None))
-
-            db.commit()
-            return jsonify({'message': 'Budget and top-level element created successfully'}), 201
-
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
-
-    
-@app.route('/api/get_budgets', methods=['GET'])
-def get_budgets():
-    token = request.headers.get('Authorization')
-    return_list = []
     if not token:
-        return jsonify({'error': 'Token required'}), 400
+        return jsonify({'error': "Missing token"}), 400
 
-    try:
-        with sqlite3.connect(DATABASE) as db:
-            cursor = db.cursor()
+    if not name:
+        return jsonify({'error': "Missing budget name"}), 400
 
-            # Get user email from token
-            cursor.execute("SELECT email FROM logged_in_users WHERE token = ?", (token,))
-            result = cursor.fetchone()
-            if not result:
-                return jsonify({'error': 'Invalid token'}), 401
-            email = result[0]
+    email = get_email_by_token(token)
+    if not email:
+        return jsonify({'error': "Invalid token"}), 401
 
-            # Get budgets for the user
-            cursor.execute("SELECT name FROM budgets WHERE user_email = ?", (email,))
-            budgets = cursor.fetchall()
-            for budget in budgets:
-                return_list.append(budget[0])
+    create_budget(email, name)
+    return jsonify({'message': "Budget created successfully"}), 201
 
-            return jsonify({'budgets': return_list}), 200
+@app.route('/api/get_budgets', methods=['GET'])
+def get_budgets_route():
+    """
+    Retrieves all budget names associated with the authenticated user.
 
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
-    
+    Requires:
+        'Authorization' header with a valid token.
+
+    Returns:
+        200 OK: A list of budget names.
+        400 Bad Request: If the token is missing.
+        401 Unauthorized: If the token is invalid.
+    """
+    token = request.headers.get('Authorization')
+    if not token:
+        return jsonify({'error': "Missing token"}), 400
+
+    email = get_email_by_token(token)
+    if not email:
+        return jsonify({'error': "Invalid token"}), 401
+
+    return jsonify({'message': "Budgets retrived successfully", 'budgets': get_user_budgets(email)}), 200
+
 @app.route('/api/delete_budget', methods=['DELETE'])
-def delete_budget():
+def delete_budget_route():
+    """
+    Deletes a specified budget and all its elements for the authenticated user.
+
+    Requires:
+        'Authorization' header with a valid token.
+        JSON body with 'budget_name'.
+
+    Returns:
+        200 OK: If the budget was deleted successfully.
+        400 Bad Request: If token or budget name is missing.
+        401 Unauthorized: If the token is invalid.
+    """
     token = request.headers.get('Authorization')
     budget_name = request.json.get('budget_name')
 
-    if not token or not budget_name:
-        return jsonify({'error': 'Missing token or budget name'}), 400
+    if not token:
+        return jsonify({'error': "Missing token"}), 400
 
-    try:
-        with sqlite3.connect(DATABASE) as db:
-            cursor = db.cursor()
+    if not budget_name:
+        return jsonify({'error': "Missing budget name"}), 400
 
-            # Get user email from token
-            cursor.execute("SELECT email FROM logged_in_users WHERE token = ?", (token,))
-            result = cursor.fetchone()
-            if not result:
-                return jsonify({'error': 'Invalid token'}), 401
-            email = result[0]
+    email = get_email_by_token(token)
+    if not email:
+        return jsonify({'error': "Invalid token"}), 401
 
-            # Delete all budget_elements associated with this budget
-            cursor.execute("""
-                DELETE FROM budget_elements 
-                WHERE user_email = ? AND budget_name = ?
-            """, (email, budget_name))
-
-            # Delete the budget itself
-            cursor.execute("""
-                DELETE FROM budgets 
-                WHERE user_email = ? AND name = ?
-            """, (email, budget_name))
-
-            db.commit()
-            return jsonify({'message': 'Budget and its elements deleted successfully'}), 200
-
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
+    delete_budget_and_elements(email, budget_name)
+    return jsonify({'message': "Budget deleted successfully"}), 200
 
 @app.route('/api/create_budget_element', methods=['POST'])
-def create_budget_element():
+def create_budget_element_route():
+    """
+    Creates a new budget element under a specified parent in a given budget.
+
+    Requires:
+        'Authorization' header with a valid token.
+        JSON body with:
+            - 'budget_name': Name of the budget to add the element to.
+            - 'element_name': Name of the new element.
+            - 'amount': Assigned amount for the element.
+            - 'parent_name' (optional): Parent element name (None for top-level).
+
+    Returns:
+        201 Created: If the element was successfully created.
+        400 Bad Request: If required fields are missing.
+        401 Unauthorized: If the token is invalid.
+        404 Not Found: If the specified budget does not exist.
+    """
     token = request.headers.get('Authorization')
     data = request.json
     budget_name = data.get('budget_name')
     element_name = data.get('element_name')
     amount = data.get('amount')
-    parent_name = data.get('parent_name')  # This can be None for top-level elements
+    parent_name = data.get('parent_name')
 
-    if not token or not budget_name or not element_name or amount is None:
-        return jsonify({'error': 'Missing required fields'}), 400
+    if not token:
+        return jsonify({'error': "Missing token"}), 400
 
-    try:
-        with sqlite3.connect(DATABASE) as db:
-            cursor = db.cursor()
+    if not budget_name or not element_name or amount is None:
+        return jsonify({'error': "Missing budget name, element name or amount"}), 400
 
-            # Get user email from token
-            cursor.execute("SELECT email FROM logged_in_users WHERE token = ?", (token,))
-            result = cursor.fetchone()
-            if not result:
-                return jsonify({'error': 'Invalid token'}), 401
-            email = result[0]
+    email = get_email_by_token(token)
+    if not email:
+        return jsonify({'error': "Invalid token"}), 401
 
-            # Check if the budget exists for this user
-            cursor.execute("SELECT * FROM budgets WHERE user_email = ? AND name = ?", (email, budget_name))
-            if not cursor.fetchone():
-                return jsonify({'error': 'Budget not found'}), 404
+    if not budget_exists(email, budget_name):
+        return jsonify({'error': "Budget not found"}), 404
 
-            # Insert new budget element into the 'budget_elements' table
-            cursor.execute("""
-                INSERT INTO budget_elements (user_email, budget_name, name, amount, parent_name)
-                VALUES (?, ?, ?, ?, ?)
-            """, (email, budget_name, element_name, amount, parent_name))
-
-            db.commit()
-            return jsonify({'message': 'Budget element created successfully'}), 201
-
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
-
+    insert_budget_element(email, budget_name, element_name, amount, parent_name)
+    return jsonify({'message': "Budget element created successfully"}), 201
 
 @app.route('/api/get_budget_elements_by_parent', methods=['POST'])
-def get_budget_elements_by_parent():
+def get_elements_by_parent_route():
+    """
+    Retrieves all budget elements that are direct children of the specified parent element.
+
+    Requires:
+        'Authorization' header with a valid token.
+        JSON body with:
+            - 'budget_name': Name of the budget.
+            - 'parent_name': Name of the parent element.
+
+    Returns:
+        200 OK: A list of matching child elements with name, amount, parent, and status.
+        400 Bad Request: If token, budget name, or parent name is missing.
+        401 Unauthorized: If the token is invalid.
+    """
     token = request.headers.get('Authorization')
     data = request.json
     budget_name = data.get('budget_name')
     parent_name = data.get('parent_name')
 
-    if not token or not budget_name or parent_name is None:
-        return jsonify({'error': 'Missing token, budget name, or parent name'}), 400
+    if not token:
+        return jsonify({'error': "Missing token"}), 400
 
-    try:
-        with sqlite3.connect(DATABASE) as db:
-            cursor = db.cursor()
+    if not budget_name or parent_name is None:
+        return jsonify({'error': "Missing budget name or parent name"}), 400
 
-            # Get user email from token
-            cursor.execute("SELECT email FROM logged_in_users WHERE token = ?", (token,))
-            result = cursor.fetchone()
-            if not result:
-                return jsonify({'error': 'Invalid token'}), 401
-            email = result[0]
+    email = get_email_by_token(token)
+    if not email:
+        return jsonify({'error': "Invalid token"}), 401
 
-            # Fetch budget elements with the given parent_name
-            cursor.execute("""
-                SELECT name, amount, parent_name, status FROM budget_elements
-                WHERE user_email = ? AND budget_name = ? AND parent_name = ?
-            """, (email, budget_name, parent_name))
-
-            elements = cursor.fetchall()
-
-            return jsonify({
-                'elements': [
-                    {'name': name, 'amount': amount, 'parent_name': parent, 'status': status}
-                    for name, amount, parent, status in elements
-                ]
-            }), 200
-
-
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
+    elements = get_budget_elements_by_parent(email, budget_name, parent_name)
+    return jsonify({'message': "Budget elements retrieved successfully", 'elements': [
+            {'name': name, 'amount': amount, 'parent_name': parent, 'status': status}
+            for name, amount, parent, status in elements
+        ]
+    }), 200
 
 @app.route('/api/delete_budget_element', methods=['DELETE'])
-def delete_budget_element():
+def delete_budget_element_route():
+    """
+    Recursively deletes a budget element and all of its child elements.
+
+    Requires:
+        'Authorization' header with a valid token.
+        JSON body with:
+            - 'budget_name': Name of the budget.
+            - 'element_name': Name of the element to delete.
+
+    Returns:
+        200 OK: If the element and its children were deleted successfully.
+        400 Bad Request: If token, budget name, or element name is missing.
+        401 Unauthorized: If the token is invalid.
+    """
     token = request.headers.get('Authorization')
-    element_name = request.json.get('element_name')
-    budget_name = request.json.get('budget_name')
+    data = request.json
+    element_name = data.get('element_name')
+    budget_name = data.get('budget_name')
 
-    if not token or not element_name or not budget_name:
-        return jsonify({'error': 'Missing token, element name, or budget name'}), 400
+    if not token:
+        return jsonify({'error': "Missing token"}), 400
 
-    try:
-        with sqlite3.connect(DATABASE) as db:
-            cursor = db.cursor()
+    if not element_name or not budget_name:
+        return jsonify({'error': "Missing element name or budget name"}), 400
 
-            # Get user email from token
-            cursor.execute("SELECT email FROM logged_in_users WHERE token = ?", (token,))
-            result = cursor.fetchone()
-            if not result:
-                return jsonify({'error': 'Invalid token'}), 401
-            email = result[0]
+    email = get_email_by_token(token)
+    if not email:
+        return jsonify({'error': "Invalid token"}), 401
 
-            # Recursive function to delete child elements
-            def delete_children(element_name):
-                # Fetch all children of the given element
-                cursor.execute("""
-                    SELECT name FROM budget_elements
-                    WHERE user_email = ? AND budget_name = ? AND parent_name = ?
-                """, (email, budget_name, element_name))
-                children = cursor.fetchall()
-
-                for child in children:
-                    child_name = child[0]
-                    # Recursively delete each child
-                    delete_children(child_name)
-
-                    # Delete the child element
-                    cursor.execute("""
-                        DELETE FROM budget_elements
-                        WHERE user_email = ? AND budget_name = ? AND name = ?
-                    """, (email, budget_name, child_name))
-
-            # Start by deleting all child elements of the given element
-            delete_children(element_name)
-
-            # Finally, delete the parent element
-            cursor.execute("""
-                DELETE FROM budget_elements 
-                WHERE user_email = ? AND budget_name = ? AND name = ?
-            """, (email, budget_name, element_name))
-
-            db.commit()
-            return jsonify({'message': f'Budget element "{element_name}" and all its children deleted successfully'}), 200
-
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
+    delete_budget_element_recursive(email, budget_name, element_name)
+    return jsonify({'message': f"Budget element \"{element_name}\" and all its children deleted successfully"}), 200
 
 @app.route('/api/update_budget_element_amount', methods=['PUT'])
-def update_budget_element_amount():
+def update_budget_element_amount_route():
+    """
+    Updates the amount assigned to a specific budget element.
+
+    Requires:
+        'Authorization' header with a valid token.
+        JSON body with:
+            - 'budget_name': Name of the budget.
+            - 'element_name': Name of the element.
+            - 'new_amount': New amount to assign.
+
+    Returns:
+        200 OK: If the amount was updated successfully.
+        400 Bad Request: If token or any required field is missing.
+        401 Unauthorized: If the token is invalid.
+    """
     token = request.headers.get('Authorization')
     data = request.json
     budget_name = data.get('budget_name')
     element_name = data.get('element_name')
     new_amount = data.get('new_amount')
 
-    if not token or not budget_name or not element_name or new_amount is None:
-        return jsonify({'error': 'Missing token, budget name, element name, or new amount'}), 400
+    if not token:
+        return jsonify({'error': "Missing token"}), 400
+    
+    if not budget_name or not element_name or new_amount is None:
+        return jsonify({'error': "Missing budget name, element name or new amount"}), 400
 
-    try:
-        with sqlite3.connect(DATABASE) as db:
-            cursor = db.cursor()
+    email = get_email_by_token(token)
+    if not email:
+        return jsonify({'error': "Invalid token"}), 401
 
-            # Get user email from token
-            cursor.execute("SELECT email FROM logged_in_users WHERE token = ?", (token,))
-            result = cursor.fetchone()
-            if not result:
-                return jsonify({'error': 'Invalid token'}), 401
-            email = result[0]
-
-            # Update the budget element's amount
-            cursor.execute("""
-                UPDATE budget_elements 
-                SET amount = ? 
-                WHERE user_email = ? AND budget_name = ? AND name = ?
-            """, (new_amount, email, budget_name, element_name))
-
-            db.commit()
-            
-            return jsonify({'message': f'Amount for budget element "{element_name}" updated successfully'}), 200
-
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
+    update_budget_element_amount_db(email, budget_name, element_name, new_amount)
+    return jsonify({'message': f"Amount for budget element \"{element_name}\" updated successfully"}), 200
 
 @app.route('/api/get_budget_element_amount', methods=['POST'])
-def get_budget_element_amount():
+def get_budget_element_amount_route():
+    """
+    Retrieves the amount assigned to a specific budget element.
+
+    Requires:
+        'Authorization' header with a valid token.
+        JSON body with:
+            - 'budget_name': Name of the budget.
+            - 'element_name': Name of the element.
+
+    Returns:
+        200 OK: If the amount is retrieved successfully.
+        400 Bad Request: If token or required fields are missing.
+        401 Unauthorized: If the token is invalid.
+        404 Not Found: If the budget element does not exist.
+    """
     token = request.headers.get('Authorization')
     data = request.json
     budget_name = data.get('budget_name')
     element_name = data.get('element_name')
 
-    if not token or not budget_name or not element_name:
-        return jsonify({'error': 'Missing token, budget name, or element name'}), 400
+    if not token:
+        return jsonify({'error': "Missing token"}), 400
+    
+    if not budget_name or not element_name:
+        return jsonify({'error': "Missing budget name or element name"}), 400
 
-    try:
-        with sqlite3.connect(DATABASE) as db:
-            cursor = db.cursor()
-            cursor.execute("SELECT email FROM logged_in_users WHERE token = ?", (token,))
-            result = cursor.fetchone()
-            if not result:
-                return jsonify({'error': 'Invalid token'}), 401
-            email = result[0]
+    email = get_email_by_token(token)
+    if not email:
+        return jsonify({'error': 'Invalid token'}), 401
 
-            cursor.execute("""
-                SELECT amount FROM budget_elements
-                WHERE user_email = ? AND budget_name = ? AND name = ?
-            """, (email, budget_name, element_name))
-            result = cursor.fetchone()
-            if not result:
-                return jsonify({'error': 'Budget element not found'}), 404
+    amount = get_budget_element_amount(email, budget_name, element_name)
+    if amount is None:
+        return jsonify({'error': "Budget element not found"}), 404
 
-            amount = result[0]
-            return jsonify({'amount': amount}), 200
-
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
+    return jsonify({'message': "Budget element amount retreived successfully", 'amount': amount}), 200
 
 @app.route('/api/replace_keywords', methods=['PUT'])
-def api_replace_keywords():
+def replace_keywords_route():
+    """
+    Replaces the keywords associated with a budget.
+
+    Requires:
+        'Authorization' header with a valid token.
+        JSON body with:
+            - 'budget_name': Name of the budget.
+            - 'keywords': List of new keywords to associate (max 10).
+
+    Returns:
+        200 OK: If keywords are successfully replaced.
+        400 Bad Request: If token is missing, invalid input, or too many keywords.
+        401 Unauthorized: If the token is invalid.
+        404 Not Found: If the budget does not exist.
+    """
     token = request.headers.get('Authorization')
     data = request.json
     budget_name = data.get('budget_name')
     keywords = data.get('keywords')
 
-    if not token or not budget_name or not isinstance(keywords, list):
-        return jsonify({'error': 'Missing token, budget name, or keywords list'}), 400
+    if not token:
+        return jsonify({'error': "Missing token"}), 400
+    
+    if not budget_name or not isinstance(keywords, list):
+        return jsonify({'error': "Missing budget name or keywords"}), 400
+
+    email = get_email_by_token(token)
+    if not email:
+        return jsonify({'error': "Invalid token"}), 401
+    if not budget_exists(email, budget_name):
+        return jsonify({'error': "Budget not found"}), 404
 
     try:
-        with sqlite3.connect(DATABASE) as db:
-            cursor = db.cursor()
-
-            # Get user email from token
-            cursor.execute("SELECT email FROM logged_in_users WHERE token = ?", (token,))
-            result = cursor.fetchone()
-            if not result:
-                return jsonify({'error': 'Invalid token'}), 401
-            email = result[0]
-
-            # Check if the budget exists for this user
-            cursor.execute("SELECT 1 FROM budgets WHERE user_email = ? AND name = ?", (email, budget_name))
-            if not cursor.fetchone():
-                return jsonify({'error': 'Budget not found'}), 404
-
-            # Replace the keywords
-            replace_keywords(email, budget_name, keywords)
-
-            return jsonify({'message': 'Keywords replaced successfully'}), 200
-
+        replace_keywords(email, budget_name, keywords)
+        return jsonify({'message': "Keywords replaced successfully"}), 200
     except ValueError as e:
         return jsonify({'error': str(e)}), 400
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
 
 @app.route('/api/get_keywords', methods=['POST'])
-def get_keywords():
+def get_keywords_route():
+    """
+    Retrieves the list of keywords associated with a specific budget.
+
+    Requires:
+        'Authorization' header with a valid token.
+        JSON body with:
+            - 'budget_name': Name of the budget.
+
+    Returns:
+        200 OK: A list of keywords for the budget.
+        400 Bad Request: If token or budget name is missing.
+        401 Unauthorized: If the token is invalid.
+        404 Not Found: If the budget does not exist.
+    """
     token = request.headers.get('Authorization')
     data = request.get_json()
     budget_name = data.get('budget_name')
 
-    if not token or not budget_name:
-        return jsonify({'error': 'Missing token or budget name'}), 400
+    if not token:
+        return jsonify({'error': "Missing token"}), 400
+    
+    if not budget_name:
+        return jsonify({'error': "Missing budget name"}), 400
 
-    try:
-        with sqlite3.connect(DATABASE) as db:
-            cursor = db.cursor()
+    email = get_email_by_token(token)
+    if not email:
+        return jsonify({'error': "Invalid token"}), 401
+    if not budget_exists(email, budget_name):
+        return jsonify({'error': "Budget not found"}), 404
 
-            # Get user email from token
-            cursor.execute("SELECT email FROM logged_in_users WHERE token = ?", (token,))
-            result = cursor.fetchone()
-            if not result:
-                return jsonify({'error': 'Invalid token'}), 401
-            email = result[0]
-
-            # Check that the budget exists
-            cursor.execute("SELECT 1 FROM budgets WHERE user_email = ? AND name = ?", (email, budget_name))
-            if not cursor.fetchone():
-                return jsonify({'error': 'Budget not found'}), 404
-
-            # Get keywords
-            cursor.execute("""
-                SELECT keyword FROM budget_keywords
-                WHERE user_email = ? AND budget_name = ?
-            """, (email, budget_name))
-            keywords = [row[0] for row in cursor.fetchall()]
-
-            return jsonify({'keywords': keywords}), 200
-
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
+    return jsonify({'message': "Keywords retreived successfully", 'keywords': get_keywords(email, budget_name)}), 200
 
 @app.route('/api/update_budget_status', methods=['PUT'])
-def update_budget_status():
+def update_budget_status_route():
+    """
+    Updates the visibility status (public/private) of a budget.
+
+    Requires:
+        'Authorization' header with a valid token.
+        JSON body with:
+            - 'budget_name': Name of the budget.
+            - 'status': New status ('public' or 'private').
+
+    Returns:
+        200 OK: If the budget status was updated successfully.
+        400 Bad Request: If token, budget name, or status is invalid or missing.
+        401 Unauthorized: If the token is invalid.
+        404 Not Found: If the specified budget does not exist.
+    """
     token = request.headers.get('Authorization')
     data = request.get_json()
     budget_name = data.get('budget_name')
     new_status = data.get('status')
 
-    if not token or not budget_name or new_status not in ['public', 'private']:
-        return jsonify({'error': 'Missing token, budget name, or invalid status'}), 400
+    if not token:
+        return jsonify({'error': "Missing token"}), 400
 
-    try:
-        with sqlite3.connect(DATABASE) as db:
-            cursor = db.cursor()
+    if not budget_name or new_status not in ['public', 'private']:
+        return jsonify({'error': "Missing budget name or invalid status"}), 400
 
-            # Get user email
-            cursor.execute("SELECT email FROM logged_in_users WHERE token = ?", (token,))
-            result = cursor.fetchone()
-            if not result:
-                return jsonify({'error': 'Invalid token'}), 401
-            email = result[0]
+    email = get_email_by_token(token)
+    if not email:
+        return jsonify({'error': "Invalid token"}), 401
 
-            # Check if the budget exists
-            cursor.execute("SELECT 1 FROM budgets WHERE user_email = ? AND name = ?", (email, budget_name))
-            if not cursor.fetchone():
-                return jsonify({'error': 'Budget not found'}), 404
+    if not budget_exists(email, budget_name):
+        return jsonify({'error': "Budget not found"}), 404
 
-            # Update the status
-            cursor.execute("""
-                UPDATE budgets
-                SET status = ?
-                WHERE user_email = ? AND name = ?
-            """, (new_status, email, budget_name))
-
-            db.commit()
-            return jsonify({'message': f'Status updated to {new_status} successfully'}), 200
-
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
+    update_budget_status(email, budget_name, new_status)
+    return jsonify({'message': f"Status updated to {new_status} successfully"}), 200
 
 @app.route('/api/get_budget_status', methods=['POST'])
-def get_budget_status():
+def get_budget_status_route():
+    """
+    Retrieves the visibility status (public/private) of a specific budget.
+
+    Requires:
+        'Authorization' header with a valid token.
+        JSON body with:
+            - 'budget_name': Name of the budget.
+
+    Returns:
+        200 OK: The current visibility status of the budget.
+        400 Bad Request: If token or budget name is missing.
+        401 Unauthorized: If the token is invalid.
+        404 Not Found: If the budget does not exist.
+    """
     token = request.headers.get('Authorization')
     data = request.get_json()
     budget_name = data.get('budget_name')
 
-    if not token or not budget_name:
-        return jsonify({'error': 'Missing token or budget name'}), 400
+    if not token:
+        return jsonify({'error': "Missing token"}), 400
 
-    try:
-        with sqlite3.connect(DATABASE) as db:
-            cursor = db.cursor()
+    if not budget_name:
+        return jsonify({'error': "Missing budget name"}), 400
 
-            # Get user email from token
-            cursor.execute("SELECT email FROM logged_in_users WHERE token = ?", (token,))
-            result = cursor.fetchone()
-            if not result:
-                return jsonify({'error': 'Invalid token'}), 401
-            email = result[0]
+    email = get_email_by_token(token)
+    if not email:
+        return jsonify({'error': "Invalid token"}), 401
 
-            # Get the budget status
-            cursor.execute("""
-                SELECT status FROM budgets
-                WHERE user_email = ? AND name = ?
-            """, (email, budget_name))
-            result = cursor.fetchone()
+    status = get_budget_status(email, budget_name)
+    if status is None:
+        return jsonify({'error': "Budget not found"}), 404
 
-            if not result:
-                return jsonify({'error': 'Budget not found'}), 404
-
-            return jsonify({'status': result[0]}), 200
-
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
+    return jsonify({'status': status}), 200
 
 @app.route('/api/get_budget_element_status', methods=['POST'])
-def get_budget_element_status():
+def get_budget_element_status_route():
+    """
+    Retrieves the visibility status (public/private) of a specific budget element.
+
+    Requires:
+        'Authorization' header with a valid token.
+        JSON body with:
+            - 'budget_name': Name of the budget.
+            - 'element_name': Name of the element.
+
+    Returns:
+        200 OK: The current visibility status of the budget element.
+        400 Bad Request: If token, budget name, or element name is missing.
+        401 Unauthorized: If the token is invalid.
+        404 Not Found: If the budget element does not exist.
+    """
     token = request.headers.get('Authorization')
     data = request.get_json()
     budget_name = data.get('budget_name')
     element_name = data.get('element_name')
 
-    if not token or not budget_name or not element_name:
-        return jsonify({'error': 'Missing token, budget name, or element name'}), 400
+    if not token:
+        return jsonify({'error': "Missing token"}), 400
 
-    try:
-        with sqlite3.connect(DATABASE) as db:
-            cursor = db.cursor()
+    if not budget_name or not element_name:
+        return jsonify({'error': "Missing budget name or element name"}), 400
 
-            cursor.execute("SELECT email FROM logged_in_users WHERE token = ?", (token,))
-            result = cursor.fetchone()
-            if not result:
-                return jsonify({'error': 'Invalid token'}), 401
-            email = result[0]
+    email = get_email_by_token(token)
+    if not email:
+        return jsonify({'error': "Invalid token"}), 401
 
-            cursor.execute("""
-                SELECT status FROM budget_elements
-                WHERE user_email = ? AND budget_name = ? AND name = ?
-            """, (email, budget_name, element_name))
-            result = cursor.fetchone()
+    status = get_budget_element_status(email, budget_name, element_name)
+    if status is None:
+        return jsonify({'error': "Budget element not found"}), 404
 
-            if not result:
-                return jsonify({'error': 'Budget element not found'}), 404
-
-            return jsonify({'status': result[0]}), 200
-
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
+    return jsonify({'message': "Successfully retreived budget element status", 'status': status}), 200
 
 @app.route('/api/update_budget_element_status', methods=['PUT'])
-def update_budget_element_status():
+def update_budget_element_status_route():
+    """
+    Updates the visibility status (public/private) of a specific budget element.
+
+    Enforces hierarchical visibility rules:
+    - An element cannot be set to 'public' unless all its parent elements and the budget itself are also 'public'.
+    - When setting an element to 'private', all its descendants are also set to 'private'.
+
+    Requires:
+        'Authorization' header with a valid token.
+        JSON body with:
+            - 'budget_name': Name of the budget.
+            - 'element_name': Name of the budget element.
+            - 'status': New status ('public' or 'private').
+
+    Returns:
+        200 OK: If the status was updated successfully.
+        400 Bad Request: If required fields are missing, invalid, or visibility rules are violated.
+        401 Unauthorized: If the token is invalid.
+    """
     token = request.headers.get('Authorization')
     data = request.get_json()
     budget_name = data.get('budget_name')
     element_name = data.get('element_name')
     new_status = data.get('status')
 
-    if not token or not budget_name or not element_name or new_status not in ['public', 'private']:
-        return jsonify({'error': 'Missing token, budget name, element name, or invalid status'}), 400
+    if not token:
+        return jsonify({'error': "Missing token"}), 400
 
-    try:
-        with sqlite3.connect(DATABASE) as db:
-            cursor = db.cursor()
-            cursor.execute("SELECT email FROM logged_in_users WHERE token = ?", (token,))
-            result = cursor.fetchone()
-            if not result:
-                return jsonify({'error': 'Invalid token'}), 401
-            email = result[0]
+    if not budget_name or not element_name or new_status not in ['public', 'private']:
+        return jsonify({'error': "Missing budget name, element name or invalid status"}), 400
 
-            # Fetch current budget status
-            cursor.execute("""
-                SELECT status FROM budgets WHERE user_email = ? AND name = ?
-            """, (email, budget_name))
-            budget_status_result = cursor.fetchone()
-            if not budget_status_result:
-                return jsonify({'error': 'Budget not found'}), 404
-            current_budget_status = budget_status_result[0]
+    email = get_email_by_token(token)
+    if not email:
+        return jsonify({'error': "Invalid token"}), 401
 
-            # Only enforce rule for non-root elements
-            if new_status == 'public' and element_name != budget_name:
-                if current_budget_status != 'public':
-                    return jsonify({'error': 'Cannot set element to public when the budget is private'}), 400
+    # Enforce parent-public rule for public elements
+    if new_status == 'public' and element_name != budget_name:
+        if get_budget_status(email, budget_name) != 'public':
+            return jsonify({'error': "Cannot set element to public when the budget is private"}), 400
 
-                def check_ancestors_public(element_name):
-                    cursor.execute("""
-                        SELECT parent_name FROM budget_elements
-                        WHERE user_email = ? AND budget_name = ? AND name = ?
-                    """, (email, budget_name, element_name))
-                    result = cursor.fetchone()
-                    if not result:
-                        print(f"Element '{element_name}' not found")
-                        return False
+        current_name = element_name
+        while True:
+            parent_status = get_element_parent_and_status(email, budget_name, current_name)
+            if not parent_status:
+                break
+            parent_name, status = parent_status
+            if status != 'public':
+                return jsonify({'error': "All parent elements must be public to set this one as public"}), 400
+            if not parent_name:
+                break
+            current_name = parent_name
 
-                    current_name = result[0]  # start with parent
-                    all_ancestors_public = True
+    update_budget_element_status(email, budget_name, element_name, new_status)
 
-                    while current_name:
-                        cursor.execute("""
-                            SELECT parent_name, status FROM budget_elements
-                            WHERE user_email = ? AND budget_name = ? AND name = ?
-                        """, (email, budget_name, current_name))
-                        row = cursor.fetchone()
-                        if not row:
-                            print(f"Missing ancestor: {current_name}")
-                            all_ancestors_public = False
-                            break
+    if new_status == 'private':
+        set_all_children_private(email, budget_name, element_name)
 
-                        parent_name, status = row
-                        print(f"Ancestor: {current_name}, Parent: {parent_name}, Status: {status}")
-
-                        if status != 'public':
-                            print(f"Blocked by ancestor: {current_name} with status '{status}'")
-                            all_ancestors_public = False
-                            break
-
-                        current_name = parent_name
-
-                    # Always print the budget's status
-                    cursor.execute("""
-                        SELECT status FROM budgets
-                        WHERE user_email = ? AND name = ?
-                    """, (email, budget_name))
-                    result = cursor.fetchone()
-                    if not result:
-                        print("Budget not found.")
-                        return False
-
-                    budget_status = result[0]
-                    print(f"Budget status: {budget_status}")
-
-                    if not all_ancestors_public or budget_status != 'public':
-                        return False
-
-                    return True
-
-                if not check_ancestors_public(element_name):
-                    return jsonify({'error': 'All parent elements must be public to set this one as public'}), 400
-
-            # Update the element status
-            cursor.execute("""
-                UPDATE budget_elements
-                SET status = ?
-                WHERE user_email = ? AND budget_name = ? AND name = ?
-            """, (new_status, email, budget_name, element_name))
-
-            # If setting to private, recursively set children to private
-            def set_all_children_private(parent_name):
-                cursor.execute("""
-                    SELECT name FROM budget_elements
-                    WHERE user_email = ? AND budget_name = ? AND parent_name = ?
-                """, (email, budget_name, parent_name))
-                children = cursor.fetchall()
-                for (child_name,) in children:
-                    cursor.execute("""
-                        UPDATE budget_elements
-                        SET status = 'private'
-                        WHERE user_email = ? AND budget_name = ? AND name = ?
-                    """, (email, budget_name, child_name))
-                    set_all_children_private(child_name)
-
-            if new_status == 'private':
-                set_all_children_private(element_name)
-
-            db.commit()
-            return jsonify({'message': f'Status updated to {new_status} successfully'}), 200
-
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
-
+    return jsonify({'message': f"Status updated to {new_status} successfully"}), 200
 
 if __name__ == '__main__':
     init_db()
