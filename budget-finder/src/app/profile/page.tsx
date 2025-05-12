@@ -3,24 +3,30 @@
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import NavbarSignedIn from '@/components/NavbarSignedIn';
-import { deleteUser, getUserData, updatePassword, updateUsername } from '@/utils/api'; 
+import { deleteUser, getUserData, updatePassword, updateUsername } from '@/utils/api';
 
+// ProfilePage displays the user's information and allows the user to update username, password, or sign out
 export default function ProfilePage() {
   const router = useRouter();
+
+  // State for user and form data
   const [token, setToken] = useState<string | null>(null);
   const [email, setEmail] = useState<string | null>(null);
   const [username, setUsername] = useState<string | null>(null);
   const [newUsername, setNewUsername] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [oldPassword, setOldPassword] = useState('');
+
+  // State for feedback messages
   const [success, setSuccess] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  // On mount, retrieve token and fetch user data
   useEffect(() => {
     if (typeof window !== 'undefined') {
       const storedToken = localStorage.getItem('token');
       setToken(storedToken);
-  
+
       if (storedToken) {
         getUserData(storedToken)
           .then((userData) => {
@@ -35,43 +41,42 @@ export default function ProfilePage() {
     }
   }, []);
 
+  // Handles sign-out logic
   const signOut = async () => {
-    setError(''); // Clear any previous error messages
-    setSuccess(''); // Clear any previous success messages
+    setError('');
+    setSuccess('');
     if (!token) {
       setError('No user is logged in');
       return;
     }
 
     try {
-      const result = await deleteUser(token);
+      await deleteUser(token);
       localStorage.removeItem('token');
-
-      router.push('/signin');
+      router.push('/signin'); // Redirect to sign-in
     } catch (err: any) {
       setError(err.message);
       setSuccess(null);
     }
   };
 
+  // Handles username update
   const changeUsername = async () => {
     if (!newUsername) {
       setError('Please enter a new username');
       return;
     }
-  
-    const token = localStorage.getItem('token');  // Retrieve the token from localStorage
+
+    const token = localStorage.getItem('token');
     if (!token) {
       setError('Token is required');
       return;
     }
-  
+
     try {
-      // Call the updateUsername API function
-      const result = await updateUsername(token, newUsername);
-  
-      // Update the local state and localStorage with the new username
+      await updateUsername(token, newUsername);
       localStorage.setItem('userName', newUsername);
+      setUsername(newUsername);
       setSuccess('Username updated successfully');
       setNewUsername('');
     } catch (error) {
@@ -79,31 +84,34 @@ export default function ProfilePage() {
     }
   };
 
+  // Handles password update
   const changePassword = async () => {
-    setError(''); // Clear any previous error messages
-    setSuccess(''); // Clear any previous success messages
+    setError('');
+    setSuccess('');
+
     if (!newPassword || !oldPassword) {
       setError('Please enter both old and new passwords');
       return;
     }
+
     if (newPassword === oldPassword) {
       setError('New Password cannot be the same as Old Password');
       return;
     }
+
     if (newPassword.length < 2) {
       setError('Password must be at least 2 characters long');
       return;
     }
-  
-    const token = localStorage.getItem('token');  
+
+    const token = localStorage.getItem('token');
     if (!token) {
       setError('Token is required');
       return;
     }
-  
+
     try {
-      // Call the updatePassword API function
-      const result = await updatePassword(token, newPassword, oldPassword);
+      await updatePassword(token, newPassword, oldPassword);
       setSuccess('Password updated successfully');
       setNewPassword('');
       setOldPassword('');
@@ -114,20 +122,24 @@ export default function ProfilePage() {
 
   return (
     <div className="min-h-screen flex flex-col items-center bg-gray-50">
+      {/* Navbar shown only when user is signed in */}
       <NavbarSignedIn />
 
+      {/* Main profile card */}
       <div className="w-full max-w-md mt-10 bg-white p-6 rounded-lg shadow">
         <h2 className="text-2xl text-gray-700 font-bold text-center mb-4">Your Profile</h2>
 
+        {/* Feedback messages */}
         {success && <p className="text-green-600 mb-2 text-center">{success}</p>}
         {error && <p className="text-red-600 mb-2 text-center">{error}</p>}
 
+        {/* Static profile info */}
         <div className="mb-4 text-gray-700">
           <p><strong>Email:</strong> {email}</p>
           <p><strong>Username:</strong> {username}</p>
         </div>
 
-        {/* Change username */}
+        {/* Change username section */}
         <div className="mb-4">
           <label className="block text-gray-700 font-medium mb-1">Change Username</label>
           <input
@@ -145,7 +157,7 @@ export default function ProfilePage() {
           </button>
         </div>
 
-        {/* Change password */}
+        {/* Change password section */}
         <div className="mb-6">
           <label className="block text-gray-700 font-medium mb-1">Change Password</label>
           <input
@@ -172,6 +184,7 @@ export default function ProfilePage() {
 
         <hr className="my-4" />
 
+        {/* Sign out button */}
         <button
           onClick={signOut}
           className="bg-red-600 text-white font-semibold py-2 px-6 rounded-lg w-full hover:bg-red-700"
@@ -179,13 +192,14 @@ export default function ProfilePage() {
           Sign Out
         </button>
       </div>
+
+      {/* Navigation to My Budgets */}
       <button
-        onClick={() => router.push('/budgets')} // <- Navigate to /budgets
+        onClick={() => router.push('/budgets')}
         className="bg-gray-400 mt-10 text-white px-16 py-8 rounded hover:bg-yellow-500"
       >
         My Budgets
       </button>
-
     </div>
   );
 }

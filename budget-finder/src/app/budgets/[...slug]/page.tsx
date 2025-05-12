@@ -18,30 +18,41 @@ import {
   updateBudgetElementStatus,
 } from '@/utils/api';
 
+// BudgetPage component renders a single budget view page.
+// It shows the total amount, sub-budgets, keywords, and allows status toggling and editing functionality.
 export default function BudgetPage() {
-  const { slug } = useParams();
+  const { slug } = useParams(); // Capture dynamic route parameters (used for nested budgets)
   const router = useRouter();
 
+  // Holds total budget amount for the current category
   const [totalAmount, setTotalAmount] = useState<number>(0);
+
+  // List of direct sub-elements (sub-categories) under this budget category
   const [elements, setElements] = useState<{ name: string; amount: number; status: string }[]>([]);
+
+  // Used for creating a new sub-element
   const [category, setCategory] = useState('');
   const [amount, setAmount] = useState('');
   const [newTotal, setNewTotal] = useState('');
 
+  // Keywords management for discoverability (only applies when budget is public)
   const [keywords, setKeywords] = useState<string[]>([]);
   const [newKeywordsInput, setNewKeywordsInput] = useState('');
   const [keywordError, setKeywordError] = useState('');
 
+  // Visibility flags for the budget and this category (public/private)
   const [budgetStatus, setBudgetStatus] = useState<'public' | 'private'>('private');
   const [elementStatus, setElementStatus] = useState<'public' | 'private'>('private');
   const [elementError, setElementError] = useState('');
 
   const [loading, setLoading] = useState(true);
 
+  // Path and hierarchy logic
   const path = Array.isArray(slug) ? slug.join('/') : slug;
   const currentName = Array.isArray(slug) ? slug[slug.length - 1] : slug;
   const parentPath = Array.isArray(slug) && slug.length > 1 ? slug.slice(0, -1).join('/') : null;
 
+  // Initial data fetch: grabs total amount, children, keywords, and visibility status
   useEffect(() => {
     const fetchData = async () => {
       const token = localStorage.getItem('token');
@@ -72,6 +83,8 @@ export default function BudgetPage() {
     fetchData();
   }, [slug]);
 
+  // Adds a new sub-budget element under the current category
+  // Prevents duplicates and ensures amount is valid
   const handleAddElement = async () => {
     const token = localStorage.getItem('token');
     if (!token) return;
@@ -98,6 +111,7 @@ export default function BudgetPage() {
     }
   };
 
+  // Updates the budget's total amount to the new value entered by the user
   const handleTotalSubmit = async () => {
     const token = localStorage.getItem('token');
     if (!token) return;
@@ -114,6 +128,7 @@ export default function BudgetPage() {
     }
   };
 
+  // Deletes a budget element and its children recursively
   const handleDeleteElement = async (elementName: string) => {
     const token = localStorage.getItem('token');
     if (!token) return;
@@ -126,6 +141,8 @@ export default function BudgetPage() {
     }
   };
 
+  // Updates the keywords for this budget
+  // Validates keyword count and formatting
   const handleReplaceKeywords = async () => {
     const token = localStorage.getItem('token');
     if (!token) return;
@@ -151,6 +168,8 @@ export default function BudgetPage() {
     }
   };
 
+  // Toggles visibility (public/private) of the current category
+  // If it’s the top-level budget, also updates the entire budget’s visibility
   const handleToggleStatus = async () => {
     const token = localStorage.getItem('token');
     if (!token) return;
@@ -174,6 +193,7 @@ export default function BudgetPage() {
     }
   };
 
+  // Determines which page to go back to: parent category or budget overview
   const backPath = parentPath ? `/budgets/${parentPath}` : '/budgets';
 
   return (
@@ -188,18 +208,19 @@ export default function BudgetPage() {
           <button onClick={() => router.push(backPath)} className="mb-4 mt-5 text-blue-600 hover:underline">⬅ Back</button>
           <h1 className="text-3xl font-bold mb-2">Budget: {currentName}</h1>
 
+          {/* Visibility Toggle Button */}
           <div className="mb-4">
             <button
               onClick={handleToggleStatus}
               className={`w-24 px-4 py-1 rounded text-white font-semibold transition-colors duration-200 ${
                 elementStatus === 'public' ? 'bg-green-500 hover:bg-green-600' : 'bg-red-500 hover:bg-red-600'
               }`}
-              style={{ outline: 'none' }}
             >
               {elementStatus}
             </button>
           </div>
 
+          {/* Total Budget Amount Section */}
           <div className="mb-4">
             <label className="block mb-1 font-medium">Total Amount:</label>
             <div className="flex items-center gap-2">
@@ -226,6 +247,7 @@ export default function BudgetPage() {
             </p>
           </div>
 
+          {/* Add New Sub-Budget */}
           <div className="mb-6">
             <h2 className="text-xl font-semibold mb-2">Add Category</h2>
             <input
@@ -254,6 +276,7 @@ export default function BudgetPage() {
             {elementError && <p className="text-red-500 text-xs mt-2">{elementError}</p>}
           </div>
 
+          {/* Sub-Budgets Display */}
           {elements.length > 0 && (
             <div className="mb-6">
               <h2 className="text-lg font-semibold mb-2">Sub-Budgets</h2>
@@ -280,6 +303,7 @@ export default function BudgetPage() {
             </div>
           )}
 
+          {/* Keywords Section */}
           <div className="mb-6">
             <h2 className="text-xl font-semibold mb-2 flex items-center gap-2">
               Keywords
