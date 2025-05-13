@@ -99,7 +99,9 @@ export const deleteBudget = (token: string, name: string) =>
 export interface BudgetElement {
   name: string;
   amount: number;
-  parent_name: string | null;
+  path: string;
+  parent_path: string | null;
+  status: 'public' | 'private';
 }
 
 // === BUDGET ELEMENT ENDPOINTS ===
@@ -108,13 +110,13 @@ export interface BudgetElement {
 export const getBudgetElementsByParent = (
   token: string,
   budget_name: string,
-  parent_name: string | null
+  parent_path: string | null
 ) =>
   request<{ elements: BudgetElement[] }>(
     '/get_budget_elements_by_parent',
     'POST',
     token,
-    { budget_name, parent_name }
+    { budget_name, parent_path }
   );
 
 /** Creates a new budget element */
@@ -123,36 +125,38 @@ export const createBudgetElement = (
   budget_name: string,
   element_name: string,
   amount: number,
-  parent_name: string | null
+  path: string,
+  parent_path: string | null
 ) =>
   request<{ message: string }>('/create_budget_element', 'POST', token, {
     budget_name,
     element_name,
     amount,
-    parent_name,
+    path,
+    parent_path,
   });
 
 /** Deletes a budget element */
 export const deleteBudgetElement = (
   token: string,
   budget_name: string,
-  element_name: string
+  path: string
 ) =>
   request<{ message: string }>('/delete_budget_element', 'DELETE', token, {
     budget_name,
-    element_name,
+    path,
   });
 
 /** Updates the amount for a budget element */
 export const updateBudgetElementAmount = (
   token: string,
   budget_name: string,
-  element_name: string,
+  path: string,
   new_amount: number
 ) =>
   request<{ message: string }>('/update_budget_element_amount', 'PUT', token, {
     budget_name,
-    element_name,
+    path,
     new_amount,
   });
 
@@ -160,11 +164,11 @@ export const updateBudgetElementAmount = (
 export const getBudgetElementAmount = (
   token: string,
   budget_name: string,
-  element_name: string
+  path: string
 ) =>
   request<{ amount: number }>('/get_budget_element_amount', 'POST', token, {
     budget_name,
-    element_name,
+    path,
   });
 
 // === KEYWORDS ENDPOINTS ===
@@ -209,62 +213,65 @@ export const getBudgetStatus = (token: string, budget_name: string) =>
 export const getBudgetElementStatus = (
   token: string,
   budget_name: string,
-  element_name: string
+  path: string
 ) =>
   request<{ status: 'public' | 'private' }>('/get_budget_element_status', 'POST', token, {
     budget_name,
-    element_name,
+    path,
   });
 
 /** Updates the status of a budget element */
 export const updateBudgetElementStatus = (
   token: string,
   budget_name: string,
-  element_name: string,
+  path: string,
   status: 'public' | 'private'
 ) =>
   request<{ message: string }>('/update_budget_element_status', 'PUT', token, {
     budget_name,
-    element_name,
+    path,
     status,
   });
 
-  // INCOME SOURCES
+// === INCOME SOURCE ENDPOINTS ===
 
+/** Adds a new income source to a budget element */
 export const addIncomeSource = (
   token: string,
   budget_name: string,
-  element_name: string,
+  path: string,
   source_name: string,
   amount: number
 ) =>
   request<{ message: string }>('/add_income_source', 'POST', token, {
     budget_name,
-    element_name,
+    path,
     source_name,
     amount,
   });
 
+/** Retrieves all income sources for a budget element */
 export const getIncomeSources = (
   token: string,
   budget_name: string,
-  element_name: string
+  path: string
 ) =>
   request<{ income_sources: { source_name: string; amount: number }[] }>(
     '/get_income_sources',
     'POST',
     token,
-    { budget_name, element_name }
+    { budget_name, path }
   );
 
+/** Deletes an income source from a budget element */
 export const deleteIncomeSource = (
   token: string,
   budget_name: string,
-  element_name: string,
+  path: string,
   source_name: string
 ) =>
   request<{ message: string }>('/delete_income_source', 'DELETE', token, {
     budget_name,
-    element_name,
+    path,
     source_name,
   });

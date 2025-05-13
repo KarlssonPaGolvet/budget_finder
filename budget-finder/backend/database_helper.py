@@ -235,9 +235,9 @@ def create_budget(email, budget_name):
         cursor = db.cursor()
         cursor.execute("INSERT INTO budgets (user_email, name) VALUES (?, ?)", (email, budget_name))
         cursor.execute("""
-            INSERT INTO budget_elements (user_email, budget_name, name, amount, parent_name)
-            VALUES (?, ?, ?, ?, ?)
-        """, (email, budget_name, budget_name, 0, None))
+            INSERT INTO budget_elements (user_email, budget_name, name, path, parent_path, amount)
+            VALUES (?, ?, ?, ?, ?, ?)
+        """, (email, budget_name, budget_name, budget_name, None, 0))
         db.commit()
 
 def get_user_budgets(email):
@@ -272,7 +272,7 @@ def delete_budget_and_elements(email, budget_name):
         cursor.execute("DELETE FROM budgets WHERE user_email = ? AND name = ?", (email, budget_name))
         db.commit()
 
-def insert_budget_element(email, budget_name, element_name, amount, parent_name):
+def insert_budget_element(email, budget_name, element_name, amount, path, parent_path):
     """
     Inserts a new budget element into the 'budget_elements' table.
 
@@ -281,7 +281,8 @@ def insert_budget_element(email, budget_name, element_name, amount, parent_name)
         budget_name (str): The name of the budget this element belongs to.
         element_name (str): The name of the budget element.
         amount (float): The amount assigned to this element.
-        parent_name (str or None): The name of the parent element (None if top-level).
+        path (str): The full unique path of this element.
+        parent_path (str or None): The path of the parent element, or None for top-level.
 
     Returns:
         None
@@ -289,9 +290,9 @@ def insert_budget_element(email, budget_name, element_name, amount, parent_name)
     with sqlite3.connect(DATABASE) as db:
         cursor = db.cursor()
         cursor.execute("""
-            INSERT INTO budget_elements (user_email, budget_name, name, amount, parent_name)
-            VALUES (?, ?, ?, ?, ?)
-        """, (email, budget_name, element_name, amount, parent_name))
+            INSERT INTO budget_elements (user_email, budget_name, name, amount, path, parent_path)
+            VALUES (?, ?, ?, ?, ?, ?)
+        """, (email, budget_name, element_name, amount, path, parent_path))
         db.commit()
 
 def budget_exists(email, budget_name):
@@ -310,34 +311,34 @@ def budget_exists(email, budget_name):
         cursor.execute("SELECT * FROM budgets WHERE user_email = ? AND name = ?", (email, budget_name))
         return cursor.fetchone() is not None
 
-def get_budget_elements_by_parent(email, budget_name, parent_name):
+def get_budget_elements_by_path(email, budget_name, parent_path):
     """
-    Retrieves budget elements under a specific parent element for a given budget.
+    Retrieves budget elements under a specific parent path for a given budget.
 
     Args:
         email (str): The user's email address.
         budget_name (str): The name of the budget.
-        parent_name (str): The name of the parent budget element.
+        parent_path (str): The path of the parent budget element.
 
     Returns:
-        list of tuples: Each tuple contains (name, amount, parent_name, status) of a child element.
+        list of tuples: Each tuple contains (name, amount, path, parent_path, status) of a child element.
     """
     with sqlite3.connect(DATABASE) as db:
         cursor = db.cursor()
         cursor.execute("""
-            SELECT name, amount, parent_name, status FROM budget_elements
-            WHERE user_email = ? AND budget_name = ? AND parent_name = ?
-        """, (email, budget_name, parent_name))
+            SELECT name, amount, path, parent_path, status FROM budget_elements
+            WHERE user_email = ? AND budget_name = ? AND parent_path = ?
+        """, (email, budget_name, parent_path))
         return cursor.fetchall()
 
-def delete_budget_element_recursive(email, budget_name, element_name):
+def delete_budget_element_recursive(email, budget_name, path):
     """
-    Recursively deletes a budget element and all of its descendant elements from the database.
+    Recursively deletes a budget element and all of its descendant elements from the database by path.
 
     Args:
         email (str): The user's email address.
         budget_name (str): The name of the budget.
-        element_name (str): The name of the budget element to delete.
+        path (str): The full path of the budget element to delete.
 
     Returns:
         None
@@ -345,34 +346,34 @@ def delete_budget_element_recursive(email, budget_name, element_name):
     with sqlite3.connect(DATABASE) as db:
         cursor = db.cursor()
 
-        def delete_children(name):
+        def delete_children(p):
             cursor.execute("""
-                SELECT name FROM budget_elements
-                WHERE user_email = ? AND budget_name = ? AND parent_name = ?
-            """, (email, budget_name, name))
+                SELECT path FROM budget_elements
+                WHERE user_email = ? AND budget_name = ? AND parent_path = ?
+            """, (email, budget_name, p))
             children = cursor.fetchall()
-            for child_name, in children:
-                delete_children(child_name)
+            for (child_path,) in children:
+                delete_children(child_path)
                 cursor.execute("""
                     DELETE FROM budget_elements
-                    WHERE user_email = ? AND budget_name = ? AND name = ?
-                """, (email, budget_name, child_name))
+                    WHERE user_email = ? AND budget_name = ? AND path = ?
+                """, (email, budget_name, child_path))
 
-        delete_children(element_name)
+        delete_children(path)
         cursor.execute("""
             DELETE FROM budget_elements
-            WHERE user_email = ? AND budget_name = ? AND name = ?
-        """, (email, budget_name, element_name))
+            WHERE user_email = ? AND budget_name = ? AND path = ?
+        """, (email, budget_name, path))
         db.commit()
 
-def update_budget_element_amount_db(email, budget_name, element_name, new_amount):
+def update_budget_element_amount_db(email, budget_name, path, new_amount):
     """
-    Updates the amount for a specific budget element.
+    Updates the amount for a specific budget element identified by its path.
 
     Args:
         email (str): The user's email address.
         budget_name (str): The name of the budget.
-        element_name (str): The name of the budget element to update.
+        path (str): The path of the budget element to update.
         new_amount (float): The new amount to assign.
 
     Returns:
@@ -382,18 +383,18 @@ def update_budget_element_amount_db(email, budget_name, element_name, new_amount
         cursor = db.cursor()
         cursor.execute("""
             UPDATE budget_elements SET amount = ?
-            WHERE user_email = ? AND budget_name = ? AND name = ?
-        """, (new_amount, email, budget_name, element_name))
+            WHERE user_email = ? AND budget_name = ? AND path = ?
+        """, (new_amount, email, budget_name, path))
         db.commit()
 
-def get_budget_element_amount(email, budget_name, element_name):
+def get_budget_element_amount(email, budget_name, path):
     """
-    Retrieves the amount assigned to a specific budget element.
+    Retrieves the amount assigned to a specific budget element by path.
 
     Args:
         email (str): The user's email address.
         budget_name (str): The name of the budget.
-        element_name (str): The name of the budget element.
+        path (str): The path of the budget element.
 
     Returns:
         float or None: The amount if found, otherwise None.
@@ -402,8 +403,8 @@ def get_budget_element_amount(email, budget_name, element_name):
         cursor = db.cursor()
         cursor.execute("""
             SELECT amount FROM budget_elements
-            WHERE user_email = ? AND budget_name = ? AND name = ?
-        """, (email, budget_name, element_name))
+            WHERE user_email = ? AND budget_name = ? AND path = ?
+        """, (email, budget_name, path))
         result = cursor.fetchone()
         return result[0] if result else None
 
@@ -496,14 +497,14 @@ def get_budget_status(email, budget_name):
         result = cursor.fetchone()
         return result[0] if result else None
 
-def get_budget_element_status(email, budget_name, element_name):
+def get_budget_element_status(email, budget_name, path):
     """
-    Retrieves the visibility status of a specific budget element.
+    Retrieves the visibility status of a specific budget element by path.
 
     Args:
         email (str): The user's email address.
         budget_name (str): The name of the budget.
-        element_name (str): The name of the budget element.
+        path (str): The full path of the budget element.
 
     Returns:
         str or None: The status ('public' or 'private') if found, otherwise None.
@@ -512,19 +513,19 @@ def get_budget_element_status(email, budget_name, element_name):
         cursor = db.cursor()
         cursor.execute("""
             SELECT status FROM budget_elements
-            WHERE user_email = ? AND budget_name = ? AND name = ?
-        """, (email, budget_name, element_name))
+            WHERE user_email = ? AND budget_name = ? AND path = ?
+        """, (email, budget_name, path))
         result = cursor.fetchone()
         return result[0] if result else None
 
-def update_budget_element_status(email, budget_name, element_name, status):
+def update_budget_element_status(email, budget_name, path, status):
     """
     Updates the visibility status (public/private) of a specific budget element.
 
     Args:
         email (str): The user's email address.
         budget_name (str): The name of the budget.
-        element_name (str): The name of the budget element.
+        path (str): The full path of the budget element.
         status (str): The new status ('public' or 'private') to set.
 
     Returns:
@@ -535,58 +536,58 @@ def update_budget_element_status(email, budget_name, element_name, status):
         cursor.execute("""
             UPDATE budget_elements
             SET status = ?
-            WHERE user_email = ? AND budget_name = ? AND name = ?
-        """, (status, email, budget_name, element_name))
+            WHERE user_email = ? AND budget_name = ? AND path = ?
+        """, (status, email, budget_name, path))
         db.commit()
 
-def get_element_parent_and_status(email, budget_name, name):
+def get_element_parent_and_status(email, budget_name, path):
     """
-    Retrieves the parent name and the visibility status of that parent
+    Retrieves the parent path and the visibility status of that parent
     for a given budget element.
 
     Args:
         email (str): The user's email address.
         budget_name (str): The name of the budget.
-        name (str): The name of the current budget element.
+        path (str): The full path of the current budget element.
 
     Returns:
-        tuple or None: A tuple (parent_name, parent_status) if the parent exists, otherwise None.
+        tuple or None: A tuple (parent_path, parent_status) if the parent exists, otherwise None.
     """
     with sqlite3.connect(DATABASE) as db:
         cursor = db.cursor()
-        # First get the parent name of the current element
+        # Get parent_path of the current element
         cursor.execute("""
-            SELECT parent_name FROM budget_elements
-            WHERE user_email = ? AND budget_name = ? AND name = ?
-        """, (email, budget_name, name))
+            SELECT parent_path FROM budget_elements
+            WHERE user_email = ? AND budget_name = ? AND path = ?
+        """, (email, budget_name, path))
         result = cursor.fetchone()
         if not result:
             return None
-        parent_name = result[0]
+        parent_path = result[0]
 
-        if not parent_name:
+        if not parent_path:
             return None
 
         # Now fetch the status of that parent
         cursor.execute("""
             SELECT status FROM budget_elements
-            WHERE user_email = ? AND budget_name = ? AND name = ?
-        """, (email, budget_name, parent_name))
+            WHERE user_email = ? AND budget_name = ? AND path = ?
+        """, (email, budget_name, parent_path))
         result = cursor.fetchone()
         if not result:
             return None
 
         parent_status = result[0]
-        return parent_name, parent_status
+        return parent_path, parent_status
 
-def set_all_children_private(email, budget_name, parent_name, cursor=None):
+def set_all_children_private(email, budget_name, parent_path, cursor=None):
     """
     Recursively sets all child elements of a given budget element to 'private' status.
 
     Args:
         email (str): The user's email address.
         budget_name (str): The name of the budget.
-        parent_name (str): The name of the parent element whose children should be updated.
+        parent_path (str): The path of the parent element whose children should be updated.
         cursor (sqlite3.Cursor, optional): Existing cursor for reuse. If not provided, one will be created.
 
     Returns:
@@ -600,47 +601,82 @@ def set_all_children_private(email, budget_name, parent_name, cursor=None):
         close_db = True
 
     cursor.execute("""
-        SELECT name FROM budget_elements
-        WHERE user_email = ? AND budget_name = ? AND parent_name = ?
-    """, (email, budget_name, parent_name))
+        SELECT path FROM budget_elements
+        WHERE user_email = ? AND budget_name = ? AND parent_path = ?
+    """, (email, budget_name, parent_path))
     children = cursor.fetchall()
 
-    for (child_name,) in children:
+    for (child_path,) in children:
         cursor.execute("""
             UPDATE budget_elements
             SET status = 'private'
-            WHERE user_email = ? AND budget_name = ? AND name = ?
-        """, (email, budget_name, child_name))
-        set_all_children_private(email, budget_name, child_name, cursor)
+            WHERE user_email = ? AND budget_name = ? AND path = ?
+        """, (email, budget_name, child_path))
+        set_all_children_private(email, budget_name, child_path, cursor)
 
     if close_db:
         db.commit()
         db.close()
 
-def add_income_source(email, budget_name, element_name, source_name, amount):
+def add_income_source(email, budget_name, element_path, source_name, amount):
+    """
+    Adds a new income source to the specified budget element identified by path.
+
+    Args:
+        email (str): The user's email address.
+        budget_name (str): The name of the budget.
+        element_path (str): The path of the budget element.
+        source_name (str): The name of the income source.
+        amount (float): The amount of income to add.
+
+    Returns:
+        None
+    """
     with sqlite3.connect(DATABASE) as db:
         cursor = db.cursor()
         cursor.execute("""
-            INSERT INTO income_sources (user_email, budget_name, element_name, source_name, amount)
+            INSERT INTO income_sources (user_email, budget_name, element_path, source_name, amount)
             VALUES (?, ?, ?, ?, ?)
-        """, (email, budget_name, element_name, source_name, amount))
+        """, (email, budget_name, element_path, source_name, amount))
         db.commit()
 
-def get_income_sources(email, budget_name, element_name):
+def get_income_sources(email, budget_name, element_path):
+    """
+    Retrieves all income sources for a specific budget element by path.
+
+    Args:
+        email (str): The user's email address.
+        budget_name (str): The name of the budget.
+        element_path (str): The path of the budget element.
+
+    Returns:
+        list of tuples: Each tuple contains (source_name, amount).
+    """
     with sqlite3.connect(DATABASE) as db:
         cursor = db.cursor()
         cursor.execute("""
             SELECT source_name, amount FROM income_sources
-            WHERE user_email = ? AND budget_name = ? AND element_name = ?
-        """, (email, budget_name, element_name))
+            WHERE user_email = ? AND budget_name = ? AND element_path = ?
+        """, (email, budget_name, element_path))
         return cursor.fetchall()
 
-def delete_income_source(email, budget_name, element_name, source_name):
+def delete_income_source(email, budget_name, element_path, source_name):
+    """
+    Deletes a specific income source from a budget element by path.
+
+    Args:
+        email (str): The user's email address.
+        budget_name (str): The name of the budget.
+        element_path (str): The path of the budget element.
+        source_name (str): The name of the income source to delete.
+
+    Returns:
+        None
+    """
     with sqlite3.connect(DATABASE) as db:
         cursor = db.cursor()
         cursor.execute("""
             DELETE FROM income_sources
-            WHERE user_email = ? AND budget_name = ? AND element_name = ? AND source_name = ?
-        """, (email, budget_name, element_name, source_name))
+            WHERE user_email = ? AND budget_name = ? AND element_path = ? AND source_name = ?
+        """, (email, budget_name, element_path, source_name))
         db.commit()
-

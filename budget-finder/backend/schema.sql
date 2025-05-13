@@ -20,20 +20,22 @@ CREATE TABLE IF NOT EXISTS budget_elements (
     user_email TEXT NOT NULL,
     budget_name TEXT NOT NULL,
     name TEXT NOT NULL,
+    path TEXT NOT NULL,
+    parent_path TEXT,
     amount REAL NOT NULL DEFAULT 0,
-    parent_name TEXT,
     status TEXT NOT NULL DEFAULT 'private' CHECK (status IN ('private', 'public')),
 
-    PRIMARY KEY (user_email, budget_name, name),
+    PRIMARY KEY (user_email, budget_name, path),
 
     FOREIGN KEY (user_email, budget_name)
         REFERENCES budgets(user_email, name)
         ON DELETE CASCADE,
 
-    FOREIGN KEY (user_email, budget_name, parent_name)
-        REFERENCES budget_elements(user_email, budget_name, name)
+    FOREIGN KEY (user_email, budget_name, parent_path)
+        REFERENCES budget_elements(user_email, budget_name, path)
         ON DELETE CASCADE
 );
+
 
 CREATE TABLE IF NOT EXISTS budget_keywords (
     user_email TEXT NOT NULL,
@@ -52,13 +54,14 @@ CREATE TABLE IF NOT EXISTS budget_keywords (
 CREATE TABLE IF NOT EXISTS income_sources (
     user_email TEXT NOT NULL,
     budget_name TEXT NOT NULL,
-    element_name TEXT NOT NULL,
+    element_path TEXT NOT NULL,
     source_name TEXT NOT NULL,
     amount REAL NOT NULL,
 
-    PRIMARY KEY (user_email, budget_name, element_name, source_name),
+    PRIMARY KEY (user_email, budget_name, element_path, source_name),
 
-    FOREIGN KEY (user_email, budget_name, element_name)
-        REFERENCES budget_elements(user_email, budget_name, name)
+    FOREIGN KEY (user_email, budget_name, element_path)
+        REFERENCES budget_elements(user_email, budget_name, path)
         ON DELETE CASCADE
 );
+

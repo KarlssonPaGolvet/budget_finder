@@ -32,7 +32,7 @@ export default function BudgetPage() {
   const [Other, setOther] = useState<number>(0);
 
   // List of direct sub-elements under this expenditure
-  const [elements, setElements] = useState<{ name: string; amount: number; status: string }[]>([]);
+  const [elements, setElements] = useState<{ name: string; amount: number; path: string; parent_path: string | null; status: string }[]>([]);
 
   // State for adding a new expenditure
   const [expenditure, setExpenditure] = useState('');
@@ -70,11 +70,11 @@ export default function BudgetPage() {
 
       try {
         // Get current element amount
-        const { amount } = await getBudgetElementAmount(token, slug[0], currentName);
+        const { amount } = await getBudgetElementAmount(token, slug[0], path);
         setOther(amount);
 
         // Get sub-elements
-        const { elements } = await getBudgetElementsByParent(token, slug[0], currentName);
+        const { elements } = await getBudgetElementsByParent(token, slug[0], path);
         setElements(elements);
 
         // Get keywords
@@ -85,11 +85,11 @@ export default function BudgetPage() {
         const { status: budgetStatus } = await getBudgetStatus(token, slug[0]);
         setBudgetStatus(budgetStatus);
 
-        const { status: elementStatus } = await getBudgetElementStatus(token, slug[0], currentName);
+        const { status: elementStatus } = await getBudgetElementStatus(token, slug[0], path);
         setElementStatus(elementStatus);
 
         // Get income sources
-        await fetchIncomeSources();
+        await fetchIncomeSources(token);
       } catch (err) {
         console.error(err);
       } finally {
@@ -101,35 +101,40 @@ export default function BudgetPage() {
   }, [slug]);
 
   // Fetch all income sources for this expenditure
-  const fetchIncomeSources = async () => {
-    const token = localStorage.getItem('token');
-    if (!token) return;
-
+  const fetchIncomeSources = async (token: string) => {
     try {
-      const { income_sources } = await getIncomeSources(token, slug[0], currentName);
+      const { income_sources } = await getIncomeSources(token, slug[0], path);
       setIncomeSources(income_sources);
     } catch (err) {
       console.error(err);
     }
   };
 
+  // Sanitize the name of the expenditure to be URL-friendly
+  const sanitizeName = (name: string) =>
+    name.trim().replace(/\s+/g, '-').replace(/[^a-zA-Z0-9\-]/g, '');
+
   // Add a new child expenditure under the current element
   const handleAddElement = async () => {
     const token = localStorage.getItem('token');
     if (!token) return;
 
-    const trimmed = expenditure.trim();
+    const trimmed = sanitizeName(expenditure);
     const amt = parseFloat(amount);
     if (!trimmed || isNaN(amt)) return;
 
     if (elements.some(el => el.name.toLowerCase() === trimmed.toLowerCase())) {
-      setElementError('A expenditure with this name already exists.');
+      setElementError('An expenditure with this name already exists.');
       return;
     }
 
+    // Create full path for the new element
+    const childPath = path === slug[0] ? `${slug[0]}/${trimmed}` : `${path}/${trimmed}`;
+    const parentPathToSend = path;  // This should never be null because it's at least the budget name
+
     try {
-      await createBudgetElement(token, slug[0], trimmed, amt, currentName);
-      const { elements: updatedElements } = await getBudgetElementsByParent(token, slug[0], currentName);
+      await createBudgetElement(token, slug[0], trimmed, amt, childPath, parentPathToSend);
+      const { elements: updatedElements } = await getBudgetElementsByParent(token, slug[0], path);
       setElements(updatedElements);
       setExpenditure('');
       setAmount('');
@@ -140,6 +145,7 @@ export default function BudgetPage() {
     }
   };
 
+
   // Update the money from previously for the current element
   const handleTotalSubmit = async () => {
     const token = localStorage.getItem('token');
@@ -148,7 +154,7 @@ export default function BudgetPage() {
     const parsed = parseFloat(newTotal);
     if (!isNaN(parsed)) {
       try {
-        await updateBudgetElementAmount(token, slug[0], currentName, parsed);
+        await updateBudgetElementAmount(token, slug[0], path, parsed);
         setOther(parsed);
         setNewTotal('');
       } catch (err) {
@@ -158,13 +164,13 @@ export default function BudgetPage() {
   };
 
   // Delete a child element from the current expenditure
-  const handleDeleteElement = async (elementName: string) => {
+  const handleDeleteElement = async (childPath: string) => {
     const token = localStorage.getItem('token');
     if (!token) return;
 
     try {
-      await deleteBudgetElement(token, slug[0], elementName);
-      setElements(elements.filter(el => el.name !== elementName));
+      await deleteBudgetElement(token, slug[0], childPath);
+      setElements(elements.filter(el => el.path !== childPath));
     } catch (err) {
       console.error(err);
     }
@@ -204,16 +210,15 @@ export default function BudgetPage() {
     const newStatus = elementStatus === 'private' ? 'public' : 'private';
 
     try {
-      await updateBudgetElementStatus(token, slug[0], currentName, newStatus);
+      await updateBudgetElementStatus(token, slug[0], path, newStatus);
       setElementStatus(newStatus);
 
-      // If this is the root element, update the whole budget's visibility
       if (slug[0] === currentName) {
         await updateBudgetStatus(token, slug[0], newStatus);
         setBudgetStatus(newStatus);
       }
 
-      const { elements: updatedElements } = await getBudgetElementsByParent(token, slug[0], currentName);
+      const { elements: updatedElements } = await getBudgetElementsByParent(token, slug[0], path);
       setElements(updatedElements);
     } catch (err) {
       console.error(err);
@@ -231,8 +236,8 @@ export default function BudgetPage() {
     if (!trimmed || isNaN(amt)) return;
 
     try {
-      await addIncomeSource(token, slug[0], currentName, trimmed, amt);
-      await fetchIncomeSources();
+      await addIncomeSource(token, slug[0], path, trimmed, amt);
+      await fetchIncomeSources(token);
       setIncomeName('');
       setIncomeAmount('');
     } catch (err) {
@@ -246,8 +251,8 @@ export default function BudgetPage() {
     if (!token) return;
 
     try {
-      await deleteIncomeSource(token, slug[0], currentName, name);
-      await fetchIncomeSources();
+      await deleteIncomeSource(token, slug[0], path, name);
+      await fetchIncomeSources(token);
     } catch (err) {
       console.error(err);
     }
@@ -270,7 +275,7 @@ export default function BudgetPage() {
           <button onClick={() => router.push(backPath)} className="mb-4 mt-5 text-blue-600 hover:underline">
             ⬅ Back
           </button>
-          
+
           {/* Back to top button */}
           {slug[0] !== currentName && (
             <button
@@ -407,7 +412,7 @@ export default function BudgetPage() {
                 {elements.map((el, i) => (
                   <li key={i} className="mb-2 flex justify-between items-center">
                     <div>
-                      <Link href={`/budgets/${path}/${el.name}`} className="text-blue-500 hover:underline">
+                      <Link href={`/budgets/${el.path}`} className="text-blue-500 hover:underline">
                         {el.name} (${el.amount})
                       </Link>
                       <span className={`ml-2 text-sm font-medium ${el.status === 'public' ? 'text-green-600' : 'text-red-600'}`}>
@@ -415,7 +420,7 @@ export default function BudgetPage() {
                       </span>
                     </div>
                     <button
-                      onClick={() => handleDeleteElement(el.name)}
+                      onClick={() => handleDeleteElement(el.path)}
                       className="text-red-500 hover:text-red-700 ml-2"
                     >
                       🗑️
