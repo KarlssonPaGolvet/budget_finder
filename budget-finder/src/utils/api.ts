@@ -228,3 +228,43 @@ export const updateBudgetElementStatus = (
     element_name,
     status,
   });
+
+  // INCOME SOURCES
+
+export const addIncomeSource = (
+  token: string,
+  budget_name: string,
+  element_name: string,
+  source_name: string,
+  amount: number
+) =>
+  request<{ message: string }>('/add_income_source', 'POST', token, {
+    budget_name,
+    element_name,
+    source_name,
+    amount,
+  });
+
+export const getIncomeSources = (
+  token: string,
+  budget_name: string,
+  element_name: string
+) =>
+  request<{ income_sources: { source_name: string; amount: number }[] }>(
+    '/get_income_sources',
+    'POST',
+    token,
+    { budget_name, element_name }
+  );
+
+export const deleteIncomeSource = (
+  token: string,
+  budget_name: string,
+  element_name: string,
+  source_name: string
+) =>
+  request<{ message: string }>('/delete_income_source', 'DELETE', token, {
+    budget_name,
+    element_name,
+    source_name,
+  });

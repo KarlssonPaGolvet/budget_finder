@@ -616,3 +616,31 @@ def set_all_children_private(email, budget_name, parent_name, cursor=None):
     if close_db:
         db.commit()
         db.close()
+
+def add_income_source(email, budget_name, element_name, source_name, amount):
+    with sqlite3.connect(DATABASE) as db:
+        cursor = db.cursor()
+        cursor.execute("""
+            INSERT INTO income_sources (user_email, budget_name, element_name, source_name, amount)
+            VALUES (?, ?, ?, ?, ?)
+        """, (email, budget_name, element_name, source_name, amount))
+        db.commit()
+
+def get_income_sources(email, budget_name, element_name):
+    with sqlite3.connect(DATABASE) as db:
+        cursor = db.cursor()
+        cursor.execute("""
+            SELECT source_name, amount FROM income_sources
+            WHERE user_email = ? AND budget_name = ? AND element_name = ?
+        """, (email, budget_name, element_name))
+        return cursor.fetchall()
+
+def delete_income_source(email, budget_name, element_name, source_name):
+    with sqlite3.connect(DATABASE) as db:
+        cursor = db.cursor()
+        cursor.execute("""
+            DELETE FROM income_sources
+            WHERE user_email = ? AND budget_name = ? AND element_name = ? AND source_name = ?
+        """, (email, budget_name, element_name, source_name))
+        db.commit()
+

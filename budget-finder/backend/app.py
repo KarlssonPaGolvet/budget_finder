@@ -707,6 +707,65 @@ def update_budget_element_status_route():
 
     return jsonify({'message': f"Status updated to {new_status} successfully"}), 200
 
+@app.route('/api/add_income_source', methods=['POST'])
+def add_income_source_route():
+    token = request.headers.get('Authorization')
+    data = request.json
+
+    email = get_email_by_token(token)
+    if not email:
+        return jsonify({'error': 'Invalid token'}), 401
+
+    budget_name = data.get('budget_name')
+    element_name = data.get('element_name')
+    source_name = data.get('source_name')
+    amount = data.get('amount')
+
+    if not budget_name or not element_name or not source_name or amount is None:
+        return jsonify({'error': 'Missing required fields'}), 400
+
+    add_income_source(email, budget_name, element_name, source_name, amount)
+    return jsonify({'message': 'Income source added successfully'}), 201
+
+
+@app.route('/api/get_income_sources', methods=['POST'])
+def get_income_sources_route():
+    token = request.headers.get('Authorization')
+    data = request.json
+
+    email = get_email_by_token(token)
+    if not email:
+        return jsonify({'error': 'Invalid token'}), 401
+
+    budget_name = data.get('budget_name')
+    element_name = data.get('element_name')
+
+    if not budget_name or not element_name:
+        return jsonify({'error': 'Missing required fields'}), 400
+
+    sources = get_income_sources(email, budget_name, element_name)
+    return jsonify({'income_sources': [{'source_name': s, 'amount': a} for s, a in sources]}), 200
+
+
+@app.route('/api/delete_income_source', methods=['DELETE'])
+def delete_income_source_route():
+    token = request.headers.get('Authorization')
+    data = request.json
+
+    email = get_email_by_token(token)
+    if not email:
+        return jsonify({'error': 'Invalid token'}), 401
+
+    budget_name = data.get('budget_name')
+    element_name = data.get('element_name')
+    source_name = data.get('source_name')
+
+    if not budget_name or not element_name or not source_name:
+        return jsonify({'error': 'Missing required fields'}), 400
+
+    delete_income_source(email, budget_name, element_name, source_name)
+    return jsonify({'message': 'Income source deleted successfully'}), 200
+
 if __name__ == '__main__':
     init_db()
     app.run(debug=True)

@@ -49,5 +49,16 @@ CREATE TABLE IF NOT EXISTS budget_keywords (
     CHECK (length(keyword) > 0) -- optional: ensure not empty
 );
 
+CREATE TABLE IF NOT EXISTS income_sources (
+    user_email TEXT NOT NULL,
+    budget_name TEXT NOT NULL,
+    element_name TEXT NOT NULL,
+    source_name TEXT NOT NULL,
+    amount REAL NOT NULL,
 
+    PRIMARY KEY (user_email, budget_name, element_name, source_name),
 
+    FOREIGN KEY (user_email, budget_name, element_name)
+        REFERENCES budget_elements(user_email, budget_name, name)
+        ON DELETE CASCADE
+);
