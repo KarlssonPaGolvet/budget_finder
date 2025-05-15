@@ -64,4 +64,3 @@ CREATE TABLE IF NOT EXISTS income_sources (
         REFERENCES budget_elements(user_email, budget_name, path)
         ON DELETE CASCADE
 );
-

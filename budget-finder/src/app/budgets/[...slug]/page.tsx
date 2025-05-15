@@ -5,6 +5,7 @@ import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import NavbarSignedIn from '@/components/NavbarSignedIn';
 import {
+  getUserData,
   createBudgetElement,
   getBudgetElementsByParent,
   deleteBudgetElement,
@@ -21,120 +22,116 @@ import {
   deleteIncomeSource,
 } from '@/utils/api';
 
-// BudgetPage component renders a single budget view page.
-// It displays the current expenditure's amount, sub-elements, income sources,
-// keywords, and visibility status, with tools for editing and interaction.
 export default function BudgetPage() {
-  const { slug } = useParams(); // Capture dynamic route parameters
+  // Get the dynamic URL parameter "slug" which is an array representing the path in budget hierarchy
+  const { slug } = useParams();
   const router = useRouter();
 
-  // Money from previously allocated to this element
-  const [Other, setOther] = useState<number>(0);
-
-  // List of direct sub-elements under this expenditure
-  const [elements, setElements] = useState<{ name: string; amount: number; path: string; parent_path: string | null; status: string }[]>([]);
-
-  // State for adding a new expenditure
-  const [expenditure, setExpenditure] = useState('');
-  const [amount, setAmount] = useState('');
-  const [newTotal, setNewTotal] = useState('');
-
-  // Keyword input and validation
-  const [keywords, setKeywords] = useState<string[]>([]);
-  const [newKeywordsInput, setNewKeywordsInput] = useState('');
-  const [keywordError, setKeywordError] = useState('');
-
-  // Visibility status (public/private) for the budget and current element
-  const [budgetStatus, setBudgetStatus] = useState<'public' | 'private'>('private');
-  const [elementStatus, setElementStatus] = useState<'public' | 'private'>('private');
-  const [elementError, setElementError] = useState('');
-
-  // Loading state for initial fetch
-  const [loading, setLoading] = useState(true);
-
-  // Income source management
-  const [incomeSources, setIncomeSources] = useState<{ source_name: string; amount: number }[]>([]);
-  const [incomeName, setIncomeName] = useState('');
-  const [incomeAmount, setIncomeAmount] = useState('');
-
-  // Routing helpers
+  // Convert slug array to a string path and extract current element name
   const path = Array.isArray(slug) ? slug.join('/') : slug;
   const currentName = Array.isArray(slug) ? slug[slug.length - 1] : slug;
+  // Parent path for navigation, null if at top level
   const parentPath = Array.isArray(slug) && slug.length > 1 ? slug.slice(0, -1).join('/') : null;
 
-  // Fetch initial data on mount
+  // States for budget data and UI management
+  const [Other, setOther] = useState<number>(0); // Budget amount or "money from previously"
+  const [elements, setElements] = useState<any[]>([]); // Child budget elements (expenditures)
+  const [expenditure, setExpenditure] = useState(''); // Input for new expenditure name
+  const [amount, setAmount] = useState(''); // Input for new expenditure amount
+  const [newTotal, setNewTotal] = useState(''); // Input to update budget total
+  const [keywords, setKeywords] = useState<string[]>([]); // Keywords for the budget
+  const [newKeywordsInput, setNewKeywordsInput] = useState(''); // Input for new keywords comma-separated
+  const [keywordError, setKeywordError] = useState(''); // Validation error for keywords input
+  const [budgetStatus, setBudgetStatus] = useState<'public' | 'private'>('private'); // Budget visibility
+  const [elementStatus, setElementStatus] = useState<'public' | 'private'>('private'); // Current element visibility
+  const [elementError, setElementError] = useState(''); // Error message when adding new element
+  const [loading, setLoading] = useState(true); // Loading state to show spinner/message
+  const [incomeSources, setIncomeSources] = useState<{ source_name: string; amount: number }[]>([]); // Income sources array
+  const [incomeName, setIncomeName] = useState(''); // Input for new income source name
+  const [incomeAmount, setIncomeAmount] = useState(''); // Input for new income source amount
+  const [ownerEmail, setOwnerEmail] = useState(''); // Logged-in user email (owner of the budget)
+
+  // Load initial budget data on component mount or when slug changes
   useEffect(() => {
     const fetchData = async () => {
       const token = localStorage.getItem('token');
-      if (!token) return;
+      if (!token || !slug || !slug[0]) return; // Require token and slug
 
       try {
-        // Get current element amount
-        const { amount } = await getBudgetElementAmount(token, slug[0], path);
+        // Fetch logged in user's email (owner)
+        const { email } = await getUserData(token);
+        setOwnerEmail(email);
+
+        // Fetch budget amount for the current path
+        const { amount } = await getBudgetElementAmount(token, slug[0], path, email);
         setOther(amount);
 
-        // Get sub-elements
-        const { elements } = await getBudgetElementsByParent(token, slug[0], path);
+        // Fetch child elements (expenditures) under current path
+        const { elements } = await getBudgetElementsByParent(token, slug[0], path, email);
         setElements(elements);
 
-        // Get keywords
-        const { keywords } = await getKeywords(token, slug[0]);
+        // Fetch budget keywords
+        const { keywords } = await getKeywords(token, slug[0], email);
         setKeywords(keywords);
 
-        // Get visibility status
+        // Fetch overall budget status (public/private)
         const { status: budgetStatus } = await getBudgetStatus(token, slug[0]);
         setBudgetStatus(budgetStatus);
 
+        // Fetch current element's visibility status
         const { status: elementStatus } = await getBudgetElementStatus(token, slug[0], path);
         setElementStatus(elementStatus);
 
-        // Get income sources
-        await fetchIncomeSources(token);
+        // Fetch income sources for this budget element
+        await fetchIncomeSources(token, email);
       } catch (err) {
         console.error(err);
       } finally {
-        setLoading(false);
+        setLoading(false); // Finished loading data
       }
     };
 
     fetchData();
   }, [slug]);
 
-  // Fetch all income sources for this expenditure
-  const fetchIncomeSources = async (token: string) => {
+  // Helper to fetch income sources and update state
+  const fetchIncomeSources = async (token: string, email: string) => {
     try {
-      const { income_sources } = await getIncomeSources(token, slug[0], path);
+      const { income_sources } = await getIncomeSources(token, slug[0], path, email);
       setIncomeSources(income_sources);
     } catch (err) {
       console.error(err);
     }
   };
 
-  // Sanitize the name of the expenditure to be URL-friendly
+  // Sanitize input names: remove unwanted characters, replace spaces with dashes
   const sanitizeName = (name: string) =>
     name.trim().replace(/\s+/g, '-').replace(/[^a-zA-Z0-9\-]/g, '');
 
-  // Add a new child expenditure under the current element
+  // Handler to add a new expenditure element to the budget
   const handleAddElement = async () => {
     const token = localStorage.getItem('token');
     if (!token) return;
 
     const trimmed = sanitizeName(expenditure);
     const amt = parseFloat(amount);
-    if (!trimmed || isNaN(amt)) return;
+    if (!trimmed || isNaN(amt)) return; // Validate inputs
 
+    // Check for duplicate expenditure names (case insensitive)
     if (elements.some(el => el.name.toLowerCase() === trimmed.toLowerCase())) {
       setElementError('An expenditure with this name already exists.');
       return;
     }
 
-    // Create full path for the new element
+    // Compute the new child's path in hierarchy
     const childPath = path === slug[0] ? `${slug[0]}/${trimmed}` : `${path}/${trimmed}`;
-    const parentPathToSend = path;  // This should never be null because it's at least the budget name
+    const parentPathToSend = path;
 
     try {
+      // Call API to create new budget element
       await createBudgetElement(token, slug[0], trimmed, amt, childPath, parentPathToSend);
-      const { elements: updatedElements } = await getBudgetElementsByParent(token, slug[0], path);
+      // Fetch updated child elements list
+      const { elements: updatedElements } = await getBudgetElementsByParent(token, slug[0], path, ownerEmail);
       setElements(updatedElements);
       setExpenditure('');
       setAmount('');
@@ -145,8 +142,7 @@ export default function BudgetPage() {
     }
   };
 
-
-  // Update the money from previously for the current element
+  // Handler to update the budget element's total amount
   const handleTotalSubmit = async () => {
     const token = localStorage.getItem('token');
     if (!token) return;
@@ -163,29 +159,32 @@ export default function BudgetPage() {
     }
   };
 
-  // Delete a child element from the current expenditure
+  // Handler to delete a budget element by its path
   const handleDeleteElement = async (childPath: string) => {
     const token = localStorage.getItem('token');
     if (!token) return;
 
     try {
       await deleteBudgetElement(token, slug[0], childPath);
+      // Remove element from local state after deletion
       setElements(elements.filter(el => el.path !== childPath));
     } catch (err) {
       console.error(err);
     }
   };
 
-  // Replace all keywords for this budget
+  // Handler to replace keywords on the budget
   const handleReplaceKeywords = async () => {
     const token = localStorage.getItem('token');
     if (!token) return;
 
+    // Convert input string to array of keywords, trimming spaces
     const keywordArray = newKeywordsInput
       .split(',')
       .map(k => k.trim())
       .filter(k => k.length > 0);
 
+    // Limit max number of keywords to 10
     if (keywordArray.length > 10) {
       setKeywordError('You can only have up to 10 keywords.');
       return;
@@ -202,7 +201,7 @@ export default function BudgetPage() {
     }
   };
 
-  // Toggle visibility of the current element (and root budget if needed)
+  // Toggle visibility status (public/private) of current element and possibly the entire budget if at top level
   const handleToggleStatus = async () => {
     const token = localStorage.getItem('token');
     if (!token) return;
@@ -210,15 +209,18 @@ export default function BudgetPage() {
     const newStatus = elementStatus === 'private' ? 'public' : 'private';
 
     try {
+      // Update element visibility status in backend
       await updateBudgetElementStatus(token, slug[0], path, newStatus);
       setElementStatus(newStatus);
 
+      // If current element is the root budget, update budget status too
       if (slug[0] === currentName) {
         await updateBudgetStatus(token, slug[0], newStatus);
         setBudgetStatus(newStatus);
       }
 
-      const { elements: updatedElements } = await getBudgetElementsByParent(token, slug[0], path);
+      // Refresh child elements after status change
+      const { elements: updatedElements } = await getBudgetElementsByParent(token, slug[0], path, ownerEmail);
       setElements(updatedElements);
     } catch (err) {
       console.error(err);
@@ -226,7 +228,7 @@ export default function BudgetPage() {
     }
   };
 
-  // Add a new income source for the current budget element
+  // Add a new income source to this budget element
   const handleAddIncomeSource = async () => {
     const token = localStorage.getItem('token');
     if (!token) return;
@@ -237,7 +239,7 @@ export default function BudgetPage() {
 
     try {
       await addIncomeSource(token, slug[0], path, trimmed, amt);
-      await fetchIncomeSources(token);
+      await fetchIncomeSources(token, ownerEmail); // Refresh income sources list
       setIncomeName('');
       setIncomeAmount('');
     } catch (err) {
@@ -245,38 +247,40 @@ export default function BudgetPage() {
     }
   };
 
-  // Delete an existing income source
+  // Delete an income source by name
   const handleDeleteIncomeSource = async (name: string) => {
     const token = localStorage.getItem('token');
     if (!token) return;
 
     try {
       await deleteIncomeSource(token, slug[0], path, name);
-      await fetchIncomeSources(token);
+      await fetchIncomeSources(token, ownerEmail); // Refresh after deletion
     } catch (err) {
       console.error(err);
     }
   };
 
-  // Determine where to navigate back (parent or overview)
+  // Path to navigate back to parent budget or to budgets list if at top level
   const backPath = parentPath ? `/budgets/${parentPath}` : '/budgets';
 
   return (
     <div className="min-h-screen flex flex-col items-center bg-gray-50">
+      {/* Show signed-in navbar */}
       <NavbarSignedIn />
 
+      {/* Show loading message or the full budget page */}
       {loading ? (
         <div className="flex-1 flex items-center justify-center text-gray-600 mt-20">
           Loading budget...
         </div>
       ) : (
         <div className="max-w-xl text-gray-700 w-full">
-          {/* Back Navigation */}
+          {/* Back navigation button */}
           <button onClick={() => router.push(backPath)} className="mb-4 mt-5 text-blue-600 hover:underline">
             ⬅ Back
           </button>
 
-          {/* Back to top button */}
+          {/* If not at root budget, show button to go back to top level */}
           {slug[0] !== currentName && (
             <button
               onClick={() => router.push(`/budgets/${slug[0]}`)}
@@ -286,10 +290,10 @@ export default function BudgetPage() {
             </button>
           )}
 
-          {/* Header */}
+          {/* Display current budget element name */}
           <h1 className="text-3xl font-bold mb-2">Budget: {currentName}</h1>
 
-          {/* Visibility Toggle */}
+          {/* Button to toggle visibility status of element */}
           <div className="mb-4">
             <button
               onClick={handleToggleStatus}
@@ -301,7 +305,7 @@ export default function BudgetPage() {
             </button>
           </div>
 
-          {/* Money from previously */}
+          {/* Section to view and update the budgeted amount or money from previously */}
           <div className="mb-4">
             <label className="block mb-1 font-medium">
               {slug[0] === currentName ? 'Money from previously:' : 'Budgeted amount:'}
@@ -321,6 +325,8 @@ export default function BudgetPage() {
                 Update
               </button>
             </div>
+
+            {/* Display remaining amount: Other + Income - Expenditures with color coding */}
             <p className={`text-sm mt-1 ${
               Other + incomeSources.reduce((sum, src) => sum + src.amount, 0) - elements.reduce((sum, el) => sum + el.amount, 0) < 0
                 ? 'text-red-500'
@@ -336,7 +342,7 @@ export default function BudgetPage() {
             </p>
           </div>
 
-          {/* Income Sources Section */}
+          {/* Section to add and list income sources */}
           <div className="mb-6">
             <h2 className="text-xl font-semibold mb-2">Income Sources</h2>
             <input
@@ -360,6 +366,7 @@ export default function BudgetPage() {
               Add Income
             </button>
 
+            {/* List of income sources with delete buttons */}
             <ul className="mt-3">
               {incomeSources.map((src, i) => (
                 <li key={i} className="flex justify-between items-center">
@@ -375,7 +382,7 @@ export default function BudgetPage() {
             </ul>
           </div>
 
-          {/* Add Expenditure */}
+          {/* Section to add a new expenditure */}
           <div className="mb-6">
             <h2 className="text-xl font-semibold mb-2">Add Expenditure</h2>
             <input
@@ -401,10 +408,11 @@ export default function BudgetPage() {
             >
               Add
             </button>
+            {/* Show error if expenditure name duplicate or failed to add */}
             {elementError && <p className="text-red-500 text-xs mt-2">{elementError}</p>}
           </div>
 
-          {/* Expenditure Display */}
+          {/* List of existing expenditures with links and delete buttons */}
           {elements.length > 0 && (
             <div className="mb-6">
               <h2 className="text-lg font-semibold mb-2">Expenditures</h2>
@@ -412,13 +420,16 @@ export default function BudgetPage() {
                 {elements.map((el, i) => (
                   <li key={i} className="mb-2 flex justify-between items-center">
                     <div>
+                      {/* Link to child budget element */}
                       <Link href={`/budgets/${el.path}`} className="text-blue-500 hover:underline">
                         {el.name} (${el.amount})
                       </Link>
+                      {/* Status badge */}
                       <span className={`ml-2 text-sm font-medium ${el.status === 'public' ? 'text-green-600' : 'text-red-600'}`}>
                         [{el.status}]
                       </span>
                     </div>
+                    {/* Delete button */}
                     <button
                       onClick={() => handleDeleteElement(el.path)}
                       className="text-red-500 hover:text-red-700 ml-2"
@@ -431,10 +442,11 @@ export default function BudgetPage() {
             </div>
           )}
 
-          {/* Keywords Section */}
+          {/* Keywords management section */}
           <div className="mb-6">
             <h2 className="text-xl font-semibold mb-2 flex items-center gap-2">
               Keywords
+              {/* Tooltip info icon */}
               <span className="relative">
                 <span className="group w-5 h-5 flex items-center justify-center rounded-full bg-gray-300 text-xs font-bold text-gray-700 cursor-default">
                   i
@@ -446,12 +458,14 @@ export default function BudgetPage() {
               </span>
             </h2>
 
+            {/* Display current keywords or placeholder if none */}
             {keywords.length > 0 ? (
               <p className="mb-2">Current: <span className="text-gray-800">{keywords.join(', ')}</span></p>
             ) : (
               <p className="mb-2 text-gray-500">No keywords set.</p>
             )}
 
+            {/* Input field for new keywords */}
             <input
               type="text"
               placeholder="Comma-separated (e.g. travel, food)"
@@ -460,6 +474,7 @@ export default function BudgetPage() {
                 const input = e.target.value;
                 setNewKeywordsInput(input);
 
+                // Validate max 10 keywords
                 const keywordArray = input
                   .split(',')
                   .map(k => k.trim())
@@ -474,8 +489,10 @@ export default function BudgetPage() {
               className="border px-3 py-1 rounded w-full mb-1"
             />
 
+            {/* Show keyword validation error */}
             {keywordError && <p className="text-red-500 text-xs mb-2">{keywordError}</p>}
 
+            {/* Button to submit keyword changes */}
             <button
               onClick={handleReplaceKeywords}
               disabled={!!keywordError}

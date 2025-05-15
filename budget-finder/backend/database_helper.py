@@ -311,24 +311,41 @@ def budget_exists(email, budget_name):
         cursor.execute("SELECT * FROM budgets WHERE user_email = ? AND name = ?", (email, budget_name))
         return cursor.fetchone() is not None
 
-def get_budget_elements_by_path(email, budget_name, parent_path):
+def get_budget_elements_by_path(requester_email, owner_email, budget_name, parent_path):
     """
-    Retrieves budget elements under a specific parent path for a given budget.
+    Retrieves budget elements that are direct children of a given parent path for a specific budget.
 
     Args:
-        email (str): The user's email address.
+        requester_email (str): The email of the user requesting the data (may be public viewer).
+        owner_email (str): The email of the budget owner.
         budget_name (str): The name of the budget.
         parent_path (str): The path of the parent budget element.
 
     Returns:
-        list of tuples: Each tuple contains (name, amount, path, parent_path, status) of a child element.
+        list of tuples: (name, amount, path, parent_path, status) for visible child elements.
     """
     with sqlite3.connect(DATABASE) as db:
         cursor = db.cursor()
-        cursor.execute("""
-            SELECT name, amount, path, parent_path, status FROM budget_elements
-            WHERE user_email = ? AND budget_name = ? AND parent_path = ?
-        """, (email, budget_name, parent_path))
+        cursor.execute("SELECT status FROM budgets WHERE user_email = ? AND name = ?", (owner_email, budget_name))
+        row = cursor.fetchone()
+        if not row:
+            return []
+
+        budget_status = row[0]
+
+        if budget_status == 'public':
+            cursor.execute("""
+                SELECT name, amount, path, parent_path, status FROM budget_elements
+                WHERE user_email = ? AND budget_name = ? AND parent_path = ?
+            """, (owner_email, budget_name, parent_path))
+        else:
+            if requester_email != owner_email:
+                return []
+            cursor.execute("""
+                SELECT name, amount, path, parent_path, status FROM budget_elements
+                WHERE user_email = ? AND budget_name = ? AND parent_path = ?
+            """, (owner_email, budget_name, parent_path))
+
         return cursor.fetchall()
 
 def delete_budget_element_recursive(email, budget_name, path):
@@ -387,24 +404,41 @@ def update_budget_element_amount_db(email, budget_name, path, new_amount):
         """, (new_amount, email, budget_name, path))
         db.commit()
 
-def get_budget_element_amount(email, budget_name, path):
+def get_budget_element_amount(requester_email, owner_email, budget_name, path):
     """
     Retrieves the amount assigned to a specific budget element by path.
 
     Args:
-        email (str): The user's email address.
+        requester_email (str): The email of the user requesting the data.
+        owner_email (str): The email of the budget owner.
         budget_name (str): The name of the budget.
-        path (str): The path of the budget element.
+        path (str): The full path of the budget element.
 
     Returns:
-        float or None: The amount if found, otherwise None.
+        float or None: The amount if accessible, otherwise None.
     """
     with sqlite3.connect(DATABASE) as db:
         cursor = db.cursor()
-        cursor.execute("""
-            SELECT amount FROM budget_elements
-            WHERE user_email = ? AND budget_name = ? AND path = ?
-        """, (email, budget_name, path))
+
+        cursor.execute("SELECT status FROM budgets WHERE user_email = ? AND name = ?", (owner_email, budget_name))
+        row = cursor.fetchone()
+        if not row:
+            return None
+        budget_status = row[0]
+
+        if requester_email == owner_email:
+            cursor.execute("""
+                SELECT amount FROM budget_elements
+                WHERE user_email = ? AND budget_name = ? AND path = ?
+            """, (owner_email, budget_name, path))
+        elif budget_status == 'public':
+            cursor.execute("""
+                SELECT amount FROM budget_elements
+                WHERE user_email = ? AND budget_name = ? AND path = ? AND status = 'public'
+            """, (owner_email, budget_name, path))
+        else:
+            return None
+
         result = cursor.fetchone()
         return result[0] if result else None
 
@@ -439,23 +473,34 @@ def replace_keywords(email, budget_name, new_keywords):
                 """, (email, budget_name, keyword.strip()))
         db.commit()
 
-def get_keywords(email, budget_name):
+def get_keywords(requester_email, owner_email, budget_name):
     """
-    Retrieves all keywords associated with a specific budget.
+    Retrieves the list of keywords for a given budget.
 
     Args:
-        email (str): The user's email address.
-        budget_name (str): The name of the budget.
+        requester_email (str): Email of the requester (may be different than the owner).
+        owner_email (str): Email of the budget owner.
+        budget_name (str): Name of the budget.
 
     Returns:
-        list of str: A list of keywords.
+        list of str: List of keywords, or empty list if access denied.
     """
     with sqlite3.connect(DATABASE) as db:
         cursor = db.cursor()
+
+        cursor.execute("SELECT status FROM budgets WHERE user_email = ? AND name = ?", (owner_email, budget_name))
+        row = cursor.fetchone()
+        if not row:
+            return []
+        budget_status = row[0]
+
+        if requester_email != owner_email and budget_status != 'public':
+            return []
+
         cursor.execute("""
             SELECT keyword FROM budget_keywords
             WHERE user_email = ? AND budget_name = ?
-        """, (email, budget_name))
+        """, (owner_email, budget_name))
         return [row[0] for row in cursor.fetchall()]
 
 def update_budget_status(email, budget_name, status):
@@ -640,24 +685,43 @@ def add_income_source(email, budget_name, element_path, source_name, amount):
         """, (email, budget_name, element_path, source_name, amount))
         db.commit()
 
-def get_income_sources(email, budget_name, element_path):
+def get_income_sources(requester_email, owner_email, budget_name, element_path):
     """
-    Retrieves all income sources for a specific budget element by path.
+    Retrieves income sources for a given budget element.
 
     Args:
-        email (str): The user's email address.
-        budget_name (str): The name of the budget.
-        element_path (str): The path of the budget element.
+        requester_email (str): Email of the requester.
+        owner_email (str): Email of the budget owner.
+        budget_name (str): Name of the budget.
+        element_path (str): Path of the budget element.
 
     Returns:
-        list of tuples: Each tuple contains (source_name, amount).
+        list of tuples: Each tuple is (source_name, amount) or empty list if access denied.
     """
     with sqlite3.connect(DATABASE) as db:
         cursor = db.cursor()
+
+        cursor.execute("SELECT status FROM budgets WHERE user_email = ? AND name = ?", (owner_email, budget_name))
+        row = cursor.fetchone()
+        if not row:
+            return []
+        budget_status = row[0]
+
+        if requester_email != owner_email:
+            if budget_status != 'public':
+                return []
+            cursor.execute("""
+                SELECT status FROM budget_elements
+                WHERE user_email = ? AND budget_name = ? AND path = ?
+            """, (owner_email, budget_name, element_path))
+            element = cursor.fetchone()
+            if not element or element[0] != 'public':
+                return []
+
         cursor.execute("""
             SELECT source_name, amount FROM income_sources
             WHERE user_email = ? AND budget_name = ? AND element_path = ?
-        """, (email, budget_name, element_path))
+        """, (owner_email, budget_name, element_path))
         return cursor.fetchall()
 
 def delete_income_source(email, budget_name, element_path, source_name):
@@ -680,3 +744,98 @@ def delete_income_source(email, budget_name, element_path, source_name):
             WHERE user_email = ? AND budget_name = ? AND element_path = ? AND source_name = ?
         """, (email, budget_name, element_path, source_name))
         db.commit()
+
+def search_public_budgets_by_keywords(keywords):
+    """
+    Searches for public budgets that contain any of the provided keywords.
+
+    Args:
+        keywords (list of str): Keywords to match against budget keywords.
+
+    Returns:
+        list of dict: Each dict contains 'name'.
+    """
+    with sqlite3.connect(DATABASE) as db:
+        cursor = db.cursor()
+        placeholders = ','.join('?' for _ in keywords)
+        cursor.execute(f"""
+            SELECT DISTINCT b.name, b.user_email
+            FROM budgets b
+            JOIN budget_keywords k ON b.user_email = k.user_email AND b.name = k.budget_name
+            WHERE b.status = 'public' AND k.keyword IN ({placeholders})
+        """, keywords)
+        return [{'name': row[0], 'owner_email': row[1]} for row in cursor.fetchall()]
+
+def get_owner_of_public_budget(budget_name):
+    """
+    Retrieves the email address of the owner of a public budget.
+
+    Args:
+        budget_name (str): The name of the budget.
+
+    Returns:
+        str or None: The email address of the owner if the budget exists and is public, otherwise None.
+    """
+    with sqlite3.connect(DATABASE) as db:
+        cursor = db.cursor()
+        cursor.execute("""
+            SELECT user_email FROM budgets
+            WHERE name = ? AND status = 'public'
+        """, (budget_name,))
+        result = cursor.fetchone()
+        return result[0] if result else None
+
+def get_all_budget_elements_for_public_display(owner_email, budget_name, parent_path):
+    """
+    Returns all child elements under a given path for a public budget,
+    including both public and private ones (to be displayed as locked in UI).
+
+    Args:
+        owner_email (str): The email of the owner of the budget.
+        budget_name (str): The name of the budget.
+        parent_path (str or None): The parent path in the budget hierarchy for which to retrieve
+                                   child elements. Use None to fetch top-level elements.
+
+    Returns:
+        list of tuples: Each tuple represents a budget element with fields:
+            - name (str): Name of the budget element.
+            - amount (float): Amount allocated for the element.
+            - path (str): Full path identifier of the element.
+            - parent_path (str or None): Path of the parent element.
+            - status (str): Visibility status ('public' or 'private') of the element
+    """
+    with sqlite3.connect(DATABASE) as db:
+        cursor = db.cursor()
+        cursor.execute("""
+            SELECT name, amount, path, parent_path, status FROM budget_elements
+            WHERE user_email = ? AND budget_name = ? AND parent_path = ?
+        """, (owner_email, budget_name, parent_path))
+        return cursor.fetchall()
+
+def get_public_budget_owner_username(budget_name, owner_email):
+    """
+    Returns the owner's username of a public budget.
+
+    Args:
+        budget_name (str): The name of the budget.
+        owner_email (str): The email address of the user.
+
+    Returns:
+        str or None: The owner's username if the budget is public and exists, otherwise None.
+    """
+    with sqlite3.connect(DATABASE) as db:
+        cursor = db.cursor()
+        cursor.execute("""
+            SELECT status FROM budgets
+            WHERE name = ? AND user_email = ?
+        """, (budget_name, owner_email))
+        row = cursor.fetchone()
+        if not row or row[0] != 'public':
+            return None
+
+        cursor.execute("""
+            SELECT username FROM users
+            WHERE email = ?
+        """, (owner_email,))
+        user_row = cursor.fetchone()
+        return user_row[0] if user_row else None

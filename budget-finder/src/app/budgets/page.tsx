@@ -5,56 +5,69 @@ import { useRouter } from 'next/navigation';
 import NavbarSignedIn from '@/components/NavbarSignedIn';
 import { createBudget, getBudgets, deleteBudget, getBudgetStatus } from '@/utils/api';
 
-// Type definition for a budget including its name and visibility status
+// Defines the shape of a budget object with its name and status
 interface NamedBudget {
   name: string;
   status: 'public' | 'private';
 }
 
 export default function BudgetsPage() {
+  // State to hold the list of budgets (name + status)
   const [budgets, setBudgets] = useState<NamedBudget[]>([]);
+  // State to hold error messages for user feedback
   const [error, setError] = useState<string | null>(null);
+  // State controlling visibility of the "create budget" input form
   const [showInput, setShowInput] = useState(false);
+  // State for input field value of the new budget name
   const [inputValue, setInputValue] = useState('');
+  // State to track loading status while fetching budgets
   const [loading, setLoading] = useState(true);
+  // Next.js router hook to programmatically navigate between pages
   const router = useRouter();
 
+  // Effect to fetch user budgets on component mount
   useEffect(() => {
     const fetchUserBudgets = async () => {
-      const token = localStorage.getItem('token');
+      const token = localStorage.getItem('token'); // Get user auth token from localStorage
       if (!token) {
-        setError('Authentication token is required.');
-        setLoading(false);
+        setError('Authentication token is required.'); // Show error if no token
+        setLoading(false); // Stop loading since we cannot fetch without auth
         return;
       }
 
       try {
+        // Fetch budget names from API
         const { budgets: budgetNames } = await getBudgets(token);
+        // For each budget, also fetch its visibility status (public/private)
         const detailedBudgets: NamedBudget[] = await Promise.all(
           budgetNames.map(async (name) => {
             try {
               const { status } = await getBudgetStatus(token, name);
               return { name, status };
             } catch {
+              // Default to private if status fetching fails
               return { name, status: 'private' };
             }
           })
         );
-        setBudgets(detailedBudgets);
+        setBudgets(detailedBudgets); // Update state with detailed budgets
       } catch (err: any) {
-        setError(err.message || 'Failed to fetch budgets');
+        setError(err.message || 'Failed to fetch budgets'); // Handle fetch error
       } finally {
-        setLoading(false);
+        setLoading(false); // Loading finished (success or failure)
       }
     };
 
-    fetchUserBudgets();
+    fetchUserBudgets(); // Trigger fetch on mount
   }, []);
 
+  // Function to handle creating a new budget
   const createNewBudget = async () => {
+    // Sanitize input: trim whitespace, replace spaces with dashes, lowercase
     const sanitized = inputValue.trim().replace(/\s+/g, '-').toLowerCase();
-    if (!sanitized) return;
+    if (!sanitized) return; // Do nothing if input is empty after sanitizing
 
+    // Check if budget with this name already exists to prevent duplicates
     if (budgets.find(b => b.name === sanitized)) {
       setError('A budget with this name already exists.');
       return;
@@ -67,19 +80,20 @@ export default function BudgetsPage() {
         return;
       }
 
-      await createBudget(token, sanitized);
-      const { status } = await getBudgetStatus(token, sanitized);
-      setBudgets([...budgets, { name: sanitized, status }]);
-      setInputValue('');
-      setError(null);
-      setShowInput(false);
+      await createBudget(token, sanitized); // Call API to create budget
+      const { status } = await getBudgetStatus(token, sanitized); // Fetch new budget's status
+      setBudgets([...budgets, { name: sanitized, status }]); // Add new budget to state list
+      setInputValue(''); // Clear input field
+      setError(null); // Clear any previous errors
+      setShowInput(false); // Hide input form
     } catch (err: any) {
-      setError(err.message || 'Failed to create budget');
+      setError(err.message || 'Failed to create budget'); // Show error if creation failed
     }
   };
 
+  // Function to handle deleting a budget by name
   const deleteBudgetHandler = async (budgetName: string) => {
-    const confirmed = confirm(`Are you sure you want to delete "${budgetName}"?`);
+    const confirmed = confirm(`Are you sure you want to delete "${budgetName}"?`); // Confirm with user
     if (confirmed) {
       try {
         const token = localStorage.getItem('token');
@@ -88,31 +102,38 @@ export default function BudgetsPage() {
           return;
         }
 
-        await deleteBudget(token, budgetName);
-        setBudgets(budgets.filter(budget => budget.name !== budgetName));
-        setError(null);
+        await deleteBudget(token, budgetName); // Call API to delete budget
+        setBudgets(budgets.filter(budget => budget.name !== budgetName)); // Remove from state list
+        setError(null); // Clear errors
       } catch (err: any) {
-        setError(err.message || 'Failed to delete budget');
+        setError(err.message || 'Failed to delete budget'); // Show error on failure
       }
     }
   };
 
+  // Function to navigate to a specific budget page when clicked
   const goToBudget = (name: string) => {
     router.push(`/budgets/${name}`);
   };
 
   return (
     <div className="min-h-screen flex flex-col items-center bg-gray-50">
+      {/* Always show the signed-in navbar */}
       <NavbarSignedIn />
+
       <div className="max-w-xl w-full mt-20 px-4">
+        {/* Page title */}
         <h1 className="text-4xl font-bold text-center mb-6 text-gray-700">My Budgets</h1>
 
         <div className="bg-white shadow-md rounded-lg p-6">
+          {/* Loading state message */}
           {loading ? (
             <p className="text-gray-500 text-center mb-4">Loading Budgets...</p>
           ) : budgets.length === 0 ? (
+            // Show this message if user has no budgets
             <p className="text-gray-500 text-center mb-4">No budgets yet. Create one!</p>
           ) : (
+            // List budgets if any exist
             <ul className="mb-4">
               {budgets.map((budget, index) => (
                 <li
@@ -120,12 +141,14 @@ export default function BudgetsPage() {
                   className="flex justify-between items-center py-2 border-b border-gray-200"
                 >
                   <div className="flex items-center">
+                    {/* Budget name clickable to go to budget page */}
                     <span
                       className="text-blue-600 hover:underline cursor-pointer"
                       onClick={() => goToBudget(budget.name)}
                     >
                       {budget.name}
                     </span>
+                    {/* Status badge: green for public, red for private */}
                     <span
                       className={`ml-2 text-xs px-2 py-0.5 rounded-full font-medium ${
                         budget.status === 'public'
@@ -136,10 +159,11 @@ export default function BudgetsPage() {
                       {budget.status}
                     </span>
                   </div>
+                  {/* Delete button */}
                   <button
                     onClick={() => {
                       deleteBudgetHandler(budget.name);
-                      setError(null);
+                      setError(null); // Clear errors on new delete attempt
                     }}
                     className="text-red-500 hover:text-red-700 ml-4"
                     title="Delete budget"
@@ -151,12 +175,15 @@ export default function BudgetsPage() {
             </ul>
           )}
 
+          {/* Show error messages if any */}
           {error && (
             <p className="text-red-500 text-sm mb-2 text-center">{error}</p>
           )}
 
+          {/* Conditionally show input form or button to create new budget */}
           {showInput ? (
             <div className="mb-4">
+              {/* Input field for new budget name */}
               <input
                 type="text"
                 className="w-full border border-gray-300 text-gray-700 rounded px-3 py-2 mb-2"
@@ -164,6 +191,7 @@ export default function BudgetsPage() {
                 value={inputValue}
                 onChange={(e) => setInputValue(e.target.value)}
               />
+              {/* Submit and Cancel buttons */}
               <div className="flex gap-2">
                 <button
                   onClick={createNewBudget}
@@ -184,6 +212,7 @@ export default function BudgetsPage() {
               </div>
             </div>
           ) : (
+            // Button to show input form
             <button
               onClick={() => setShowInput(true)}
               className="w-full bg-yellow-400 text-white py-2 px-4 rounded hover:bg-yellow-500"

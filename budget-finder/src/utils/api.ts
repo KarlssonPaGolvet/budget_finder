@@ -108,15 +108,16 @@ export interface BudgetElement {
 
 /** Retrieves all elements that belong to a given parent category in a budget */
 export const getBudgetElementsByParent = (
-  token: string,
+  token: string | null,
   budget_name: string,
-  parent_path: string | null
+  parent_path: string | null,
+  owner_email: string
 ) =>
   request<{ elements: BudgetElement[] }>(
     '/get_budget_elements_by_parent',
     'POST',
-    token,
-    { budget_name, parent_path }
+    token || undefined,
+    { budget_name, parent_path, owner_email }
   );
 
 /** Creates a new budget element */
@@ -162,14 +163,17 @@ export const updateBudgetElementAmount = (
 
 /** Retrieves the amount in a budget element */
 export const getBudgetElementAmount = (
-  token: string,
+  token: string | null,
   budget_name: string,
-  path: string
+  path: string,
+  owner_email: string
 ) =>
-  request<{ amount: number }>('/get_budget_element_amount', 'POST', token, {
-    budget_name,
-    path,
-  });
+  request<{ amount: number }>(
+    '/get_budget_element_amount',
+    'POST',
+    token || undefined,
+    { budget_name, path, owner_email }
+  );
 
 // === KEYWORDS ENDPOINTS ===
 
@@ -185,10 +189,17 @@ export const replaceKeywords = (
   });
 
 /** Retrieves the list of keywords for a budget */
-export const getKeywords = (token: string, budget_name: string) =>
-  request<{ keywords: string[] }>('/get_keywords', 'POST', token, {
-    budget_name,
-  });
+export const getKeywords = (
+  token: string | null,
+  budget_name: string,
+  owner_email: string
+) =>
+  request<{ keywords: string[] }>(
+    '/get_keywords',
+    'POST',
+    token || undefined,
+    { budget_name, owner_email }
+  );
 
 // === STATUS/VISIBILITY ENDPOINTS ===
 
@@ -252,15 +263,16 @@ export const addIncomeSource = (
 
 /** Retrieves all income sources for a budget element */
 export const getIncomeSources = (
-  token: string,
+  token: string | null,
   budget_name: string,
-  path: string
+  path: string,
+  owner_email: string
 ) =>
   request<{ income_sources: { source_name: string; amount: number }[] }>(
     '/get_income_sources',
     'POST',
-    token,
-    { budget_name, path }
+    token || undefined,
+    { budget_name, path, owner_email }
   );
 
 /** Deletes an income source from a budget element */
@@ -275,3 +287,41 @@ export const deleteIncomeSource = (
     path,
     source_name,
   });
+
+export interface SearchBudgetResult {
+  name: string;
+  owner_email: string;
+}
+
+/** Searches public budgets by matching keywords */
+export const searchBudgetsByKeywords = (keywords: string[]) =>
+  request<{ budgets: SearchBudgetResult[] }>('/search_budgets', 'POST', undefined, {
+    keywords,
+  });
+
+/** Retrieves the owner email of a public budget */
+export const getPublicBudgetOwner = (budget_name: string) =>
+  request<{ owner_email: string }>('/public_budget_owner', 'POST', undefined, {
+    budget_name,
+  });
+
+/** Retrieves public data for a budget element using only the budget name and path */
+export const getPublicBudgetData = (
+  budget_name: string,
+  path: string
+) =>
+  request<{
+    amount: number;
+    keywords: string[];
+    elements: BudgetElement[];
+    income_sources: { source_name: string; amount: number }[];
+  }>('/get_public_budget_data', 'POST', undefined, { budget_name, path });
+
+/** Retrieves the owner's email and username of a public budget */
+export const getPublicBudgetOwnerUsername = (budget_name: string, owner_email: string) =>
+  request<{ email: string; username: string }>(
+    '/public_budget_owner_username',
+    'POST',
+    undefined,
+    { budget_name, owner_email }
+  );
