@@ -57,7 +57,7 @@ export default function BudgetPage() {
   // Load initial budget data on component mount or when slug changes
   useEffect(() => {
     const fetchData = async () => {
-      const token = localStorage.getItem('token');
+      const token = sessionStorage.getItem('token');
       if (!token || !slug || !slug[0]) return; // Require token and slug
 
       try {
@@ -124,7 +124,7 @@ export default function BudgetPage() {
 
   // Handler to add a new expenditure element to the budget
   const handleAddElement = async () => {
-    const token = localStorage.getItem('token');
+    const token = sessionStorage.getItem('token');
     if (!token) return;
 
     const trimmed = sanitizeName(expenditure);
@@ -161,7 +161,7 @@ export default function BudgetPage() {
 
   // Handler to update the budget element's total amount
   const handleTotalSubmit = async () => {
-    const token = localStorage.getItem('token');
+    const token = sessionStorage.getItem('token');
     if (!token) return;
 
     const parsed = parseFloat(newTotal);
@@ -181,7 +181,7 @@ export default function BudgetPage() {
 
   // Handler to delete a budget element by its path
   const handleDeleteElement = async (childPath: string) => {
-    const token = localStorage.getItem('token');
+    const token = sessionStorage.getItem('token');
     if (!token) return;
 
     try {
@@ -198,7 +198,7 @@ export default function BudgetPage() {
 
   // Handler to replace keywords on the budget
   const handleReplaceKeywords = async () => {
-    const token = localStorage.getItem('token');
+    const token = sessionStorage.getItem('token');
     if (!token) return;
 
     // Convert input string to array of keywords, trimming spaces
@@ -229,7 +229,7 @@ export default function BudgetPage() {
 
   // Toggle visibility status (public/private) of current element and possibly the entire budget if at top level
   const handleToggleStatus = async () => {
-    const token = localStorage.getItem('token');
+    const token = sessionStorage.getItem('token');
     if (!token) return;
 
     const newStatus = elementStatus === 'private' ? 'public' : 'private';
@@ -256,7 +256,7 @@ export default function BudgetPage() {
 
   // Add a new income source to this budget element
   const handleAddIncomeSource = async () => {
-    const token = localStorage.getItem('token');
+    const token = sessionStorage.getItem('token');
     if (!token) return;
 
     const trimmed = incomeName.trim();
@@ -278,7 +278,7 @@ export default function BudgetPage() {
 
   // Delete an income source by name
   const handleDeleteIncomeSource = async (name: string) => {
-    const token = localStorage.getItem('token');
+    const token = sessionStorage.getItem('token');
     if (!token) return;
 
     try {
@@ -322,7 +322,7 @@ export default function BudgetPage() {
             </button>
           )}
 
-          {/* Display current budget element name */}
+          {/* Display current budget element name and when budget was last updated in local time */}
           <div className="flex justify-between items-end mb-2">
             <h1 className="text-3xl font-bold">Budget: {currentName}</h1>
             {lastUpdated && (

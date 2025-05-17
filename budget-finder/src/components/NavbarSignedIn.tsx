@@ -1,4 +1,4 @@
-'use client'; // Enables use of client-side features like useRouter and localStorage
+'use client'; // Enables use of client-side features like useRouter and sessionStorage
 
 import React from 'react';
 import Link from 'next/link';
@@ -11,16 +11,16 @@ export default function NavbarSignedIn() {
 
     // Handles sign-out logic
     const signOut = async () => {
-        const token = localStorage.getItem('token');
+        const token = sessionStorage.getItem('token');
         if (!token) {
             alert('No user is logged in.');
             return;
         }
 
         try {
-            // Call backend to delete session, then clear localStorage and redirect to sign-in page
+            // Call backend to delete session, then clear sessionStorage and redirect to sign-in page
             await deleteUser(token);
-            localStorage.removeItem('token');
+            sessionStorage.removeItem('token');
             router.push('/signin');
         } catch (err: any) {
             console.error('Sign-out failed:', err);

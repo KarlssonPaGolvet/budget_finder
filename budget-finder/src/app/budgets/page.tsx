@@ -28,7 +28,7 @@ export default function BudgetsPage() {
   // Effect to fetch user budgets on component mount
   useEffect(() => {
     const fetchUserBudgets = async () => {
-      const token = localStorage.getItem('token'); // Get user auth token from localStorage
+      const token = sessionStorage.getItem('token'); // Get user auth token from sessionStorage
       if (!token) {
         setError('Authentication token is required.'); // Show error if no token
         setLoading(false); // Stop loading since we cannot fetch without auth
@@ -74,7 +74,7 @@ export default function BudgetsPage() {
     }
 
     try {
-      const token = localStorage.getItem('token');
+      const token = sessionStorage.getItem('token');
       if (!token) {
         setError('Authentication token is required.');
         return;
@@ -96,7 +96,7 @@ export default function BudgetsPage() {
     const confirmed = confirm(`Are you sure you want to delete "${budgetName}"?`); // Confirm with user
     if (confirmed) {
       try {
-        const token = localStorage.getItem('token');
+        const token = sessionStorage.getItem('token');
         if (!token) {
           setError('Authentication token is required.');
           return;

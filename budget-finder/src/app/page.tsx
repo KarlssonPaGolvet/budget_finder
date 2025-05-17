@@ -19,9 +19,9 @@ export default function Home() {
   // State to hold any error messages related to searching
   const [error, setError] = useState<string | null>(null);
 
-  // On component mount, check if token is in localStorage to determine sign-in status
+  // On component mount, check if token is in sessionStorage to determine sign-in status
   useEffect(() => {
-    const token = localStorage.getItem('token');
+    const token = sessionStorage.getItem('token');
     setIsSignedIn(!!token);
   }, []);
 

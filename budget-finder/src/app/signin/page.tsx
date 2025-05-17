@@ -1,4 +1,4 @@
-"use client"; // Enables usage of client-side features like useState, useRouter, and localStorage
+"use client"; // Enables usage of client-side features like useState, useRouter, and sessionStorage
 
 import React, { useState } from 'react';
 import { signIn } from '@/utils/api';
@@ -32,10 +32,10 @@ export default function SignInPage() {
       const result = await signIn({ email, password });
       console.log(result.message);
 
-      // Show success message and store token in localStorage
+      // Show success message and store token in sessionStorage
       setSuccess(result.message);
       setError('');
-      localStorage.setItem('token', result.data);
+      sessionStorage.setItem('token', result.data);
 
       // Redirect to profile after successful login
       router.push('/profile');

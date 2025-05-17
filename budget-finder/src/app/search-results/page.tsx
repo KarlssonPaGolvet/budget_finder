@@ -32,7 +32,7 @@ export default function SearchResultsPage() {
 
   // Effect triggered when search query changes
   useEffect(() => {
-    const token = localStorage.getItem('token');
+    const token = sessionStorage.getItem('token');
     setIsSignedIn(!!token);  // Update sign-in state
 
     if (!query) {

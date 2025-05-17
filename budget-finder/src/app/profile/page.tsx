@@ -24,7 +24,7 @@ export default function ProfilePage() {
   // On mount, retrieve token and fetch user data
   useEffect(() => {
     if (typeof window !== 'undefined') {
-      const storedToken = localStorage.getItem('token');
+      const storedToken = sessionStorage.getItem('token');
       setToken(storedToken);
 
       if (storedToken) {
@@ -52,7 +52,7 @@ export default function ProfilePage() {
 
     try {
       await deleteUser(token);
-      localStorage.removeItem('token');
+      sessionStorage.removeItem('token');
       router.push('/signin'); // Redirect to sign-in
     } catch (err: any) {
       setError(err.message);
@@ -67,7 +67,7 @@ export default function ProfilePage() {
       return;
     }
 
-    const token = localStorage.getItem('token');
+    const token = sessionStorage.getItem('token');
     if (!token) {
       setError('Token is required');
       return;
@@ -75,7 +75,7 @@ export default function ProfilePage() {
 
     try {
       await updateUsername(token, newUsername);
-      localStorage.setItem('userName', newUsername);
+      sessionStorage.setItem('userName', newUsername);
       setUsername(newUsername);
       setSuccess('Username updated successfully');
       setNewUsername('');
@@ -104,7 +104,7 @@ export default function ProfilePage() {
       return;
     }
 
-    const token = localStorage.getItem('token');
+    const token = sessionStorage.getItem('token');
     if (!token) {
       setError('Token is required');
       return;

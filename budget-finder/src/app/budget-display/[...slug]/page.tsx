@@ -49,7 +49,7 @@ export default function PublicBudgetDisplay() {
 
   // Effect hook to load budget data on mount and when slug or ownerEmail changes
   useEffect(() => {
-    const token = localStorage.getItem('token');
+    const token = sessionStorage.getItem('token');
     setIsSignedIn(!!token); // Track if user is signed in
 
     // If user is signed in, fetch their email for context
@@ -108,7 +108,7 @@ export default function PublicBudgetDisplay() {
             <p className="text-red-500 text-center mt-10">{error}</p>
           ) : (
             <>
-              {/* Budget title */}
+              {/* Budget title and when it was last updated in local time */}
               <div className="flex justify-between items-end mb-2 mt-10">
                 <h1 className="text-3xl font-bold">Budget: {currentName}</h1>
                 {lastUpdated && (
