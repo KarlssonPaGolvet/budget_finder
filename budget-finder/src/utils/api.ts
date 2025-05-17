@@ -325,3 +325,27 @@ export const getPublicBudgetOwnerUsername = (budget_name: string, owner_email: s
     undefined,
     { budget_name, owner_email }
   );
+
+  /** Updates the last changed timestamp of a budget */
+export const updateLastUpdated = (token: string, budget_name: string) =>
+  request<{ message: string }>('/update_last_changed', 'PUT', token, {
+    budget_name,
+  });
+
+  /** Gets the last changed timestamp of a budget */
+export const getLastUpdated = (
+  token: string | null,
+  budget_name: string,
+  owner_email: string
+) => {
+  const query = new URLSearchParams({
+    budget_name,
+    owner_email,
+  }).toString();
+
+  return request<{ last_updated: string; message: string }>(
+    `/get_last_updated?${query}`,
+    'GET',
+    token || undefined
+  );
+};

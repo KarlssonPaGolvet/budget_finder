@@ -13,6 +13,7 @@ import {
   getKeywords,
   getBudgetElementsByParent,
   getIncomeSources,
+  getLastUpdated,
 } from '@/utils/api';
 
 export default function PublicBudgetDisplay() {
@@ -44,6 +45,7 @@ export default function PublicBudgetDisplay() {
   const [amount, setAmount] = useState<number>(0); // Budget amount (money from previously or budgeted)
   const [error, setError] = useState<string | null>(null); // Error message
   const [loading, setLoading] = useState(true); // Loading state
+  const [lastUpdated, setLastUpdated] = useState<string | null>(null);
 
   // Effect hook to load budget data on mount and when slug or ownerEmail changes
   useEffect(() => {
@@ -62,13 +64,15 @@ export default function PublicBudgetDisplay() {
 
     // Load all required budget data in parallel using Promise.all
     Promise.all([
+      getLastUpdated(token, budgetName, ownerEmail),               // Fetch last updated timestamp
       getBudgetElementAmount(token, budgetName, path, ownerEmail), // Fetch budget amount
       getKeywords(token, budgetName, ownerEmail),                  // Fetch keywords
       getBudgetElementsByParent(token, budgetName, path, ownerEmail), // Fetch child elements
       getIncomeSources(token, budgetName, path, ownerEmail),       // Fetch income sources
       getPublicBudgetOwnerUsername(budgetName, ownerEmail),        // Fetch creator's username
     ])
-      .then(([{ amount }, { keywords }, { elements }, { income_sources }, { username }]) => {
+      .then(([{ last_updated }, { amount }, { keywords }, { elements }, { income_sources }, { username }]) => {
+        setLastUpdated(last_updated);
         setAmount(amount);
         setKeywords(keywords);
         setElements(elements);
@@ -105,13 +109,18 @@ export default function PublicBudgetDisplay() {
           ) : (
             <>
               {/* Budget title */}
-              <h1 className="text-3xl font-bold text-center mt-6 mb-1">
-                Budget: {currentName}
-              </h1>
+              <div className="flex justify-between items-end mb-2 mt-10">
+                <h1 className="text-3xl font-bold">Budget: {currentName}</h1>
+                {lastUpdated && (
+                  <span className="text-sm text-gray-500 ml-4 whitespace-nowrap">
+                    Last updated: {new Date(lastUpdated).toLocaleString()}
+                  </span>
+                )}
+              </div>
 
               {/* Show creator username if available */}
               {creatorUsername && (
-                <p className="text-center text-sm text-gray-500 mb-4">
+                <p className="text-left text-sm text-gray-500 mb-4">
                   by {creatorUsername}
                 </p>
               )}

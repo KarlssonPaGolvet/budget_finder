@@ -13,6 +13,7 @@ CREATE TABLE IF NOT EXISTS budgets (
     user_email TEXT NOT NULL REFERENCES users(email) ON DELETE CASCADE,
     name TEXT NOT NULL,
     status TEXT NOT NULL DEFAULT 'private' CHECK (status IN ('private', 'public')),
+    last_updated TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     UNIQUE(user_email, name)
 );
 

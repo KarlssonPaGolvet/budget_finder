@@ -20,6 +20,8 @@ import {
   addIncomeSource,
   getIncomeSources,
   deleteIncomeSource,
+  updateLastUpdated,
+  getLastUpdated,
 } from '@/utils/api';
 
 export default function BudgetPage() {
@@ -50,6 +52,7 @@ export default function BudgetPage() {
   const [incomeName, setIncomeName] = useState(''); // Input for new income source name
   const [incomeAmount, setIncomeAmount] = useState(''); // Input for new income source amount
   const [ownerEmail, setOwnerEmail] = useState(''); // Logged-in user email (owner of the budget)
+  const [lastUpdated, setLastUpdated] = useState<string | null>(null);
 
   // Load initial budget data on component mount or when slug changes
   useEffect(() => {
@@ -61,6 +64,9 @@ export default function BudgetPage() {
         // Fetch logged in user's email (owner)
         const { email } = await getUserData(token);
         setOwnerEmail(email);
+
+        const { last_updated } = await getLastUpdated(token, slug[0], email);
+        setLastUpdated(last_updated);
 
         // Fetch budget amount for the current path
         const { amount } = await getBudgetElementAmount(token, slug[0], path, email);
@@ -93,6 +99,14 @@ export default function BudgetPage() {
 
     fetchData();
   }, [slug]);
+
+  const updateTimestamp = async (token: string, budgetName: string) => {
+    try {
+      await updateLastUpdated(token, budgetName);
+    } catch (err) {
+      console.error('Failed to update timestamp:', err);
+    }
+  };
 
   // Helper to fetch income sources and update state
   const fetchIncomeSources = async (token: string, email: string) => {
@@ -130,6 +144,9 @@ export default function BudgetPage() {
     try {
       // Call API to create new budget element
       await createBudgetElement(token, slug[0], trimmed, amt, childPath, parentPathToSend);
+      await updateTimestamp(token, slug[0]);
+      const { last_updated } = await getLastUpdated(token, slug[0], ownerEmail);
+      setLastUpdated(last_updated);
       // Fetch updated child elements list
       const { elements: updatedElements } = await getBudgetElementsByParent(token, slug[0], path, ownerEmail);
       setElements(updatedElements);
@@ -151,6 +168,9 @@ export default function BudgetPage() {
     if (!isNaN(parsed)) {
       try {
         await updateBudgetElementAmount(token, slug[0], path, parsed);
+        await updateTimestamp(token, slug[0]);
+        const { last_updated } = await getLastUpdated(token, slug[0], ownerEmail);
+        setLastUpdated(last_updated);
         setOther(parsed);
         setNewTotal('');
       } catch (err) {
@@ -166,6 +186,9 @@ export default function BudgetPage() {
 
     try {
       await deleteBudgetElement(token, slug[0], childPath);
+      await updateTimestamp(token, slug[0]);
+      const { last_updated } = await getLastUpdated(token, slug[0], ownerEmail);
+      setLastUpdated(last_updated);
       // Remove element from local state after deletion
       setElements(elements.filter(el => el.path !== childPath));
     } catch (err) {
@@ -192,6 +215,9 @@ export default function BudgetPage() {
 
     try {
       await replaceKeywords(token, slug[0], keywordArray);
+      await updateTimestamp(token, slug[0]);
+      const { last_updated } = await getLastUpdated(token, slug[0], ownerEmail);
+      setLastUpdated(last_updated);
       setKeywords(keywordArray);
       setNewKeywordsInput('');
       setKeywordError('');
@@ -239,6 +265,9 @@ export default function BudgetPage() {
 
     try {
       await addIncomeSource(token, slug[0], path, trimmed, amt);
+      await updateTimestamp(token, slug[0]);
+      const { last_updated } = await getLastUpdated(token, slug[0], ownerEmail);
+      setLastUpdated(last_updated);
       await fetchIncomeSources(token, ownerEmail); // Refresh income sources list
       setIncomeName('');
       setIncomeAmount('');
@@ -254,6 +283,9 @@ export default function BudgetPage() {
 
     try {
       await deleteIncomeSource(token, slug[0], path, name);
+      await updateTimestamp(token, slug[0]);
+      const { last_updated } = await getLastUpdated(token, slug[0], ownerEmail);
+      setLastUpdated(last_updated);
       await fetchIncomeSources(token, ownerEmail); // Refresh after deletion
     } catch (err) {
       console.error(err);
@@ -291,7 +323,14 @@ export default function BudgetPage() {
           )}
 
           {/* Display current budget element name */}
-          <h1 className="text-3xl font-bold mb-2">Budget: {currentName}</h1>
+          <div className="flex justify-between items-end mb-2">
+            <h1 className="text-3xl font-bold">Budget: {currentName}</h1>
+            {lastUpdated && (
+              <span className="text-sm text-gray-500 ml-4 whitespace-nowrap">
+                Last updated: {new Date(lastUpdated).toLocaleString()}
+              </span>
+            )}
+          </div>
 
           {/* Button to toggle visibility status of element */}
           <div className="mb-4">

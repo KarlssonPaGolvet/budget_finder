@@ -1,6 +1,7 @@
 import sqlite3
 import random
 import string
+from datetime import datetime, timezone # Import datetime for timestamping
 
 DATABASE = 'database.db'
 
@@ -330,7 +331,7 @@ def get_budget_elements_by_path(requester_email, owner_email, budget_name, paren
         row = cursor.fetchone()
         if not row:
             return []
-
+    
         budget_status = row[0]
 
         if budget_status == 'public':
@@ -839,3 +840,66 @@ def get_public_budget_owner_username(budget_name, owner_email):
         """, (owner_email,))
         user_row = cursor.fetchone()
         return user_row[0] if user_row else None
+
+def update_budget_last_updated(email, budget_name):
+    """
+    Updates the 'last_modified' timestamp of a budget to the current date and time.
+
+    Args:
+        email (str): The user's email address.
+        budget_name (str): The name of the budget.
+
+    Returns:
+        None
+    """
+    current_time = datetime.now(timezone.utc).isoformat(timespec='seconds')
+    with sqlite3.connect(DATABASE) as db:
+        cursor = db.cursor()
+        cursor.execute("""
+            SELECT 1 FROM budgets
+            WHERE user_email = ? AND name = ?
+        """, (email, budget_name))
+        if cursor.fetchone() is None:
+            return False
+
+        cursor.execute("""
+            UPDATE budgets
+            SET last_updated = ?
+            WHERE user_email = ? AND name = ?
+        """, (current_time, email, budget_name))
+        db.commit()
+        return True
+
+def get_budget_last_updated(requester_email, owner_email, budget_name):
+    """
+    Retrieves the last_modified timestamp of a budget if access is allowed.
+
+    Args:
+        requester_email (str or None): The email of the user making the request (None if unauthenticated).
+        owner_email (str): The email of the budget owner.
+        budget_name (str): The name of the budget.
+
+    Returns:
+        tuple:
+            - success (bool): True if access is allowed and data found, False otherwise.
+            - message (str): Error message if access denied or not found.
+            - timestamp (str or None): The last_modified timestamp if found.
+    """
+    with sqlite3.connect(DATABASE) as db:
+        cursor = db.cursor()
+        cursor.execute("""
+            SELECT last_updated, status FROM budgets
+            WHERE user_email = ? AND name = ?
+        """, (owner_email, budget_name))
+        row = cursor.fetchone()
+
+        if not row:
+            return False, "Budget not found", None
+
+        last_modified, status = row
+
+        if requester_email != owner_email and status != 'public':
+            return False, "Access denied: private budget", None
+
+        return True, "Access granted", last_modified
+

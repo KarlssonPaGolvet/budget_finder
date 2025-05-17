@@ -932,6 +932,77 @@ def public_budget_owner_username():
 
     return jsonify({'email': owner_email, 'username': username}), 200
 
+@app.route('/api/update_last_changed', methods=['PUT'])
+def update_last_updated_route():
+    """
+    Updates the last updated timestamp for a specific budget to the current UTC time.
+
+    Requires:
+        'Authorization' header with a valid token.
+        JSON body with:
+            - 'budget_name': Name of the budget.
+
+    Returns:
+        200 OK: If the timestamp was updated.
+        400 Bad Request: If token or budget name is missing.
+        401 Unauthorized: If the token is invalid.
+        403 Forbidden: If the user does not own the budget.
+    """
+    token = request.headers.get('Authorization')
+    data = request.get_json()
+    budget_name = data.get('budget_name')
+
+    if not token:
+        return jsonify({'error': "Missing token"}), 400
+    if not budget_name:
+        return jsonify({'error': "Missing budget name"}), 400
+
+    email = get_email_by_token(token)
+    if not email:
+        return jsonify({'error': "Invalid token"}), 401
+
+    if not update_budget_last_updated(email, budget_name):
+        return jsonify({'error': "You do not own this budget"}), 403
+
+    return jsonify({'message': "Last modified timestamp updated successfully"}), 200
+
+
+@app.route('/api/get_last_updated', methods=['GET'])
+def get_last_updated_route():
+    """
+    Retrieves the last updated timestamp for a specific budget.
+
+    Requires:
+        Query parameters:
+            - 'budget_name': Name of the budget.
+            - 'owner_email': Email of the budget owner.
+        Optional:
+            - 'Authorization' header: Used to verify if requester is the owner.
+
+    Returns:
+        200 OK: The last updated timestamp.
+        400 Bad Request: If required parameters are missing.
+        401/403/404 with appropriate errors.
+    """
+    token = request.headers.get('Authorization')
+    budget_name = request.args.get('budget_name')
+    owner_email = request.args.get('owner_email')
+
+    if not budget_name or not owner_email:
+        return jsonify({'error': "Missing budget name or owner email"}), 400
+
+    requester_email = get_email_by_token(token) if token else None
+
+    success, message, timestamp = get_budget_last_updated(
+        requester_email, owner_email, budget_name
+    )
+
+    if not success:
+        status_code = 404 if message == "Budget not found" else 403
+        return jsonify({'error': message}), status_code
+    
+    return jsonify({'message': message, 'last_updated': timestamp}), 200
+
 if __name__ == '__main__':
     init_db()
     app.run(debug=True)
