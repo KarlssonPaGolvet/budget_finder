@@ -65,3 +65,18 @@ CREATE TABLE IF NOT EXISTS income_sources (
         REFERENCES budget_elements(user_email, budget_name, path)
         ON DELETE CASCADE
 );
+
+CREATE TABLE IF NOT EXISTS budget_reviews (
+    owner_email TEXT NOT NULL,
+    budget_name TEXT NOT NULL,
+    reviewer_email TEXT NOT NULL REFERENCES users(email) ON DELETE CASCADE,
+    timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    rating INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5),
+    text TEXT NOT NULL CHECK (length(text) <= 1000), -- 1000 characters max
+
+    FOREIGN KEY (owner_email, budget_name)
+        REFERENCES budgets(user_email, name)
+        ON DELETE CASCADE,
+
+    PRIMARY KEY (owner_email, budget_name, reviewer_email) -- one review per reviewer per budget
+);

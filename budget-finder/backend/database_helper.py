@@ -903,3 +903,109 @@ def get_budget_last_updated(requester_email, owner_email, budget_name):
 
         return True, "Access granted", last_modified
 
+def add_budget_review(owner_email, budget_name, reviewer_email, rating, text):
+    """
+    Adds or replaces a review for a specific budget.
+
+    Args:
+        owner_email (str): Owner of the budget being reviewed.
+        budget_name (str): Name of the budget being reviewed.
+        reviewer_email (str): The user submitting the review.
+        rating (int): Rating between 1 and 5.
+        text (str): The review text (max 100 words, should be validated before calling).
+
+    Returns:
+        None
+    """
+    timestamp = datetime.now(timezone.utc).isoformat(timespec='seconds')
+    with sqlite3.connect(DATABASE) as db:
+        cursor = db.cursor()
+        cursor.execute("""
+            INSERT INTO budget_reviews (owner_email, budget_name, reviewer_email, timestamp, rating, text)
+            VALUES (?, ?, ?, ?, ?, ?)
+            ON CONFLICT(owner_email, budget_name, reviewer_email)
+            DO UPDATE SET timestamp = excluded.timestamp, rating = excluded.rating, text = excluded.text
+        """, (owner_email, budget_name, reviewer_email, timestamp, rating, text))
+        db.commit()
+
+def delete_budget_review(owner_email, budget_name, requester_email):
+    """
+    Deletes a review if the requester is the same as the reviewer.
+
+    Args:
+        owner_email (str): Owner of the budget being reviewed.
+        budget_name (str): Name of the budget.
+        reviewer_email (str): The original reviewer.
+        requester_email (str): The user attempting the deletion.
+
+    Returns:
+        bool: True if deleted, False if not authorized.
+    """
+
+    with sqlite3.connect(DATABASE) as db:
+        cursor = db.cursor()
+        cursor.execute("""
+            DELETE FROM budget_reviews
+            WHERE owner_email = ? AND budget_name = ? AND reviewer_email = ?
+        """, (owner_email, budget_name, requester_email))
+        db.commit()
+        return cursor.rowcount > 0
+
+def get_budget_reviews(owner_email, budget_name):
+    """
+    Retrieves all reviews for a given budget.
+
+    Args:
+        owner_email (str): Owner of the budget.
+        budget_name (str): Name of the budget.
+
+    Returns:
+        list of dict: Each review includes reviewer_email, timestamp, rating, text.
+    """
+    with sqlite3.connect(DATABASE) as db:
+        cursor = db.cursor()
+        cursor.execute("""
+            SELECT reviewer_email, timestamp, rating, text
+            FROM budget_reviews
+            WHERE owner_email = ? AND budget_name = ?
+            ORDER BY timestamp DESC
+        """, (owner_email, budget_name))
+        rows = cursor.fetchall()
+        return [
+            {
+                'reviewer_email': row[0],
+                'timestamp': row[1],
+                'rating': row[2],
+                'text': row[3],
+            }
+            for row in rows
+        ]
+
+def get_specific_budget_review(owner_email, budget_name, reviewer_email):
+    """
+    Retrieves a specific review for a budget by a given reviewer.
+
+    Args:
+        owner_email (str): The email of the budget owner.
+        budget_name (str): The name of the budget.
+        reviewer_email (str): The email of the reviewer.
+
+    Returns:
+        dict or None: Dictionary with review data if found, otherwise None.
+    """
+    with sqlite3.connect(DATABASE) as db:
+        cursor = db.cursor()
+        cursor.execute("""
+            SELECT reviewer_email, timestamp, rating, text
+            FROM budget_reviews
+            WHERE owner_email = ? AND budget_name = ? AND reviewer_email = ?
+        """, (owner_email, budget_name, reviewer_email))
+        row = cursor.fetchone()
+        if row:
+            return {
+                'reviewer_email': row[0],
+                'timestamp': row[1],
+                'rating': row[2],
+                'text': row[3],
+            }
+        return None

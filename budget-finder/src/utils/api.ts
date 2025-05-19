@@ -332,7 +332,22 @@ export const updateLastUpdated = (token: string, budget_name: string) =>
     budget_name,
   });
 
-  /** Gets the last changed timestamp of a budget */
+/** Submits a review for a public budget */
+export const addReview = (
+  token: string,
+  budget_name: string,
+  owner_email: string,
+  rating: number,
+  text: string
+) =>
+  request<{ message: string }>('/add_review', 'POST', token, {
+    budget_name,
+    owner_email,
+    rating,
+    text,
+  });
+
+/** Gets the last changed timestamp of a budget */
 export const getLastUpdated = (
   token: string | null,
   budget_name: string,
@@ -348,4 +363,52 @@ export const getLastUpdated = (
     'GET',
     token || undefined
   );
+};
+
+/** Deletes a review if user is the original reviewer */
+export const deleteReview = (
+  token: string,
+  budget_name: string,
+  owner_email: string
+) =>
+  request<{ message: string }>('/delete_review', 'DELETE', token, {
+    budget_name,
+    owner_email,
+  });
+
+/** Gets all reviews for a budget */
+export const getReviews = (
+  budget_name: string,
+  owner_email: string
+) => {
+  const query = new URLSearchParams({
+    budget_name,
+    owner_email,
+  }).toString();
+
+  return request<{ message: string; reviews: {
+    reviewer_email: string;
+    timestamp: string;
+    rating: number;
+    text: string;
+  }[] }>(`/get_reviews?${query}`, 'GET');
+};
+
+/** Gets current user's review of a budget */
+export const getMyReview = (
+  token: string | null,
+  budget_name: string,
+  owner_email: string
+) => {
+  const query = new URLSearchParams({
+    budget_name,
+    owner_email,
+  }).toString();
+
+  return request<{ message: string; review: {
+    reviewer_email: string;
+    timestamp: string;
+    rating: number;
+    text: string;
+  } }>(`/get_review?${query}`, 'GET', token);
 };

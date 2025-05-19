@@ -1003,6 +1003,84 @@ def get_last_updated_route():
     
     return jsonify({'message': message, 'last_updated': timestamp}), 200
 
+@app.route('/api/add_review', methods=['POST'])
+def add_review_route():
+    token = request.headers.get('Authorization')
+    data = request.get_json()
+    budget_name = data.get('budget_name')
+    owner_email = data.get('owner_email')
+    rating = data.get('rating')
+    text = data.get('text')
+
+    if not token:
+        return jsonify({'error': "Missing token"}), 400
+
+    reviewer_email = get_email_by_token(token)
+    if not reviewer_email:
+        return jsonify({'error': "Invalid token"}), 401
+
+    if not budget_name or not owner_email or rating is None or text is None:
+        return jsonify({'error': "Missing required fields"}), 400
+
+    add_budget_review(owner_email, budget_name, reviewer_email, rating, text)
+    return jsonify({'message': "Review submitted successfully"}), 201
+
+@app.route('/api/delete_review', methods=['DELETE'])
+def delete_review_route():
+    token = request.headers.get('Authorization')
+    data = request.get_json()
+    budget_name = data.get('budget_name')
+    owner_email = data.get('owner_email')
+
+    if not token:
+        return jsonify({'error': "Missing token"}), 400
+
+    reviewer_email = get_email_by_token(token)
+    if not reviewer_email:
+        return jsonify({'error': "Invalid token"}), 401
+
+    if not budget_name or not owner_email:
+        return jsonify({'error': "Missing required fields"}), 400
+
+    deleted = delete_budget_review(owner_email, budget_name, reviewer_email)
+    if deleted:
+        return jsonify({'message': "Review deleted successfully"}), 200
+    else:
+        return jsonify({'error': "You are not authorized to delete this review"}), 403
+
+@app.route('/api/get_reviews', methods=['GET'])
+def get_reviews_route():
+    budget_name = request.args.get('budget_name')
+    owner_email = request.args.get('owner_email')
+
+    if not budget_name or not owner_email:
+        return jsonify({'error': "Missing budget name or owner email"}), 400
+
+    reviews = get_budget_reviews(owner_email, budget_name)
+    return jsonify({'message': "Reviews retrieved successfully", 'reviews': reviews}), 200
+
+@app.route('/api/get_review', methods=['GET'])
+def get_review_route():
+    budget_name = request.args.get('budget_name')
+    owner_email = request.args.get('owner_email')
+    token = request.headers.get('Authorization')
+
+    if not token:
+        return jsonify({'error': "Missing token"}), 400
+
+    reviewer_email = get_email_by_token(token)
+    if not reviewer_email:
+        return jsonify({'error': "Invalid token"}), 401
+
+    if not budget_name or not owner_email:
+        return jsonify({'error': "Missing budget name or owner email"}), 400
+
+    review = get_specific_budget_review(owner_email, budget_name, reviewer_email)
+    if review:
+        return jsonify({'message': "Review retrieved successfully", 'review': review}), 200
+    else:
+        return jsonify({'error': "Review not found"}), 404
+
 if __name__ == '__main__':
     init_db()
     app.run(debug=True)

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useRef, useEffect, useState } from 'react';
 import { useParams, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import Navbar from '@/components/Navbar';
@@ -14,6 +14,10 @@ import {
   getBudgetElementsByParent,
   getIncomeSources,
   getLastUpdated,
+  getReviews,
+  addReview,
+  getMyReview,
+  deleteReview,
 } from '@/utils/api';
 
 export default function PublicBudgetDisplay() {
@@ -21,6 +25,7 @@ export default function PublicBudgetDisplay() {
   const params = useParams();
   const searchParams = useSearchParams();
   const query = searchParams.get('q'); // Search query for navigation back
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   // Extract slug from params (can be an array or string)
   const slug = params.slug;
@@ -47,6 +52,21 @@ export default function PublicBudgetDisplay() {
   const [loading, setLoading] = useState(true); // Loading state
   const [lastUpdated, setLastUpdated] = useState<string | null>(null);
 
+  // Review-related state
+  const [reviews, setReviews] = useState<any[]>([]);
+  const [newRating, setNewRating] = useState<number>(5);
+  const [newText, setNewText] = useState<string>('');
+  const [averageRating, setAverageRating] = useState<number>(0);
+  const [myReview, setMyReview] = useState<{
+    reviewer_email: string;
+    timestamp: string;
+    rating: number;
+    text: string;
+  } | null>(null);
+  const [deletingReview, setDeletingReview] = useState(false);
+  const isOwner = userEmail === ownerEmail;
+
+
   // Effect hook to load budget data on mount and when slug or ownerEmail changes
   useEffect(() => {
     const token = sessionStorage.getItem('token');
@@ -70,21 +90,59 @@ export default function PublicBudgetDisplay() {
       getBudgetElementsByParent(token, budgetName, path, ownerEmail), // Fetch child elements
       getIncomeSources(token, budgetName, path, ownerEmail),       // Fetch income sources
       getPublicBudgetOwnerUsername(budgetName, ownerEmail),        // Fetch creator's username
+      getReviews(budgetName, ownerEmail),
     ])
-      .then(([{ last_updated }, { amount }, { keywords }, { elements }, { income_sources }, { username }]) => {
+      .then(([{ last_updated }, { amount }, { keywords }, { elements }, { income_sources }, { username }, { reviews }]) => {
         setLastUpdated(last_updated);
         setAmount(amount);
         setKeywords(keywords);
         setElements(elements);
         setIncomeSources(income_sources);
         setCreatorUsername(username);
+        setReviews(reviews);
+        if (reviews.length > 0) {
+          const avg = reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length;
+          setAverageRating(avg);
+        } else {
+          setAverageRating(0);
+        }
       })
       .catch((err) => {
         console.error(err);
         setError('Failed to load public budget.');
       })
       .finally(() => setLoading(false)); // Set loading to false after all requests finish
+    if (token) {
+      getMyReview(token, budgetName, ownerEmail)
+        .then((res) => setMyReview(res.review))
+        .catch(() => setMyReview(null)); // Don't block main load on review error
+    }
   }, [slug, ownerEmail]);
+
+  useEffect(() => {
+    if (textareaRef.current) {
+      textareaRef.current.style.height = 'auto'; // Reset height
+      textareaRef.current.style.height = `${textareaRef.current.scrollHeight}px`; // Set to scroll height
+    }
+  }, [newText]);
+
+  // Posting new review
+  const handleReviewSubmit = async () => {
+    const token = sessionStorage.getItem('token');
+    if (!token || !budgetName || !ownerEmail || !newText.trim()) return;
+    try {
+      await addReview(token, budgetName, ownerEmail, newRating, newText);
+      setNewText('');
+      const updated = await getReviews(budgetName, ownerEmail);
+      setReviews(updated.reviews);
+      const avg = updated.reviews.reduce((sum, r) => sum + r.rating, 0) / updated.reviews.length;
+      setAverageRating(avg);
+      const myReview = await getMyReview(token, budgetName, ownerEmail);
+      setMyReview(myReview.review);
+    } catch (e) {
+      console.error('Failed to post review', e);
+    }
+  };
 
   // Calculate total income by summing amounts from income sources
   const totalIncome = incomeSources.reduce((acc, src) => acc + src.amount, 0);
@@ -236,6 +294,127 @@ export default function PublicBudgetDisplay() {
                 <p className={remainingAmount < 0 ? 'text-red-600 font-bold' : 'text-green-600 font-bold'}>
                   ${remainingAmount.toFixed(2)}
                 </p>
+              </div>
+              {/* Reviews section */}
+              <div className="mb-10">
+                <h2 className="text-xl font-semibold mb-2">Reviews</h2>
+                <p className="mb-2 text-sm text-gray-600">Average rating: {averageRating.toFixed(1)} / 5</p>
+                
+                {isSignedIn && !isOwner && (
+                  <div className="mb-4">
+                    {/* Display current user's review if it exists */}
+                    {myReview && (
+                      <div className="relative border border-gray-300 rounded p-4 mb-4 bg-white">
+                        <h3 className="text-md font-semibold mb-1">Your Previous Review</h3>
+                        <p className="text-sm text-gray-600 mb-1">Rating: {myReview.rating} / 5</p>
+                        <p className="text-sm text-gray-700 whitespace-pre-wrap mb-2">{myReview.text}</p>
+                        <span className="absolute top-2 right-2 text-xs text-gray-500">
+                          {new Date(myReview.timestamp).toLocaleString()}
+                        </span>
+                        <button
+                          onClick={async () => {
+                            if (!confirm("Are you sure you want to delete your review?")) return;
+                            setDeletingReview(true);
+                            try {
+                              const token = sessionStorage.getItem('token');
+                              await deleteReview(token!, budgetName, ownerEmail!);
+                              setMyReview(null);
+                              setNewRating(1);
+                              setNewText('');
+                              const updated = await getReviews(budgetName, ownerEmail!);
+                              setReviews(updated.reviews);
+                              if (updated.reviews.length > 0) {
+                                const avg = updated.reviews.reduce((sum, r) => sum + r.rating, 0) / updated.reviews.length;
+                                setAverageRating(avg);
+                              } else {
+                                setAverageRating(0);
+                              }
+                            } catch (err) {
+                              console.error(err);
+                              alert("Failed to delete your review.");
+                            } finally {
+                              setDeletingReview(false);
+                            }
+                          }}
+                          disabled={deletingReview}
+                          className="absolute bottom-2 right-2 text-lg hover:text-red-600 cursor-pointer disabled:opacity-50"
+                          title="Delete review"
+                        >
+                          🗑️
+                        </button>
+                      </div>
+                    )}
+
+                    {/* Review input form */}
+                    <label className="block mb-1">Your rating:</label>
+                    <select
+                      className="border px-2 py-1 mb-2"
+                      value={newRating}
+                      onChange={(e) => setNewRating(Number(e.target.value))}
+                    >
+                      {[1, 2, 3, 4, 5].map((r) => (
+                        <option key={r} value={r}>{r}</option>
+                      ))}
+                    </select>
+
+                    <label className="block mb-1">Your review (max 1000 characters):</label>
+                    <textarea
+                      ref={textareaRef}
+                      value={newText}
+                      onChange={(e) => setNewText(e.target.value)}
+                      className="w-full border px-2 py-1 overflow-hidden resize-none"
+                      style={{ minHeight: '4rem' }} // Optional base height
+                    />
+                    <div className="flex justify-between items-center mt-2">
+                      <button
+                        onClick={handleReviewSubmit}
+                        className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
+                      >
+                        POST
+                      </button>
+                      <span
+                        className={`text-sm ${newText.length > 1000 ? 'text-red-500' : 'text-gray-500'}`}
+                      >
+                        {newText.length}/1000
+                      </span>
+                    </div>
+                  </div>
+                )}
+                <h2 className="text-lg font-semibold mb-2"> All user reviews: </h2>
+
+                {/* Display past reviews */}
+                {reviews.length > 0 ? (
+                  reviews.map((review, i) => (
+                    <div key={i} className="mb-4 border rounded p-3 bg-white relative">
+                      {/* Posted timestamp top-right */}
+                      <span className="absolute top-2 right-2 text-xs text-gray-500">
+                        {new Date(review.timestamp).toLocaleString()}
+                      </span>
+
+                      {/* Reviewer name and rating */}
+                      <p className="text-sm text-gray-800 mb-1 font-semibold">
+                        {review.reviewer_email} ({review.rating}/5)
+                      </p>
+
+                      {/* Auto-expanding read-only textarea */}
+                      <textarea
+                        readOnly
+                        value={review.text}
+                        className="w-full border rounded px-2 py-1 text-sm bg-gray-100 resize-none overflow-hidden"
+                        rows={1}
+                        ref={(el) => {
+                          if (el) {
+                            el.style.height = 'auto';
+                            el.style.height = `${el.scrollHeight}px`;
+                          }
+                        }}
+                      />
+                    </div>
+                  ))
+                ) : (
+                  <p className="text-gray-500">No reviews yet.</p>
+                )}
+
               </div>
             </>
           )}
