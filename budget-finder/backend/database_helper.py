@@ -960,7 +960,7 @@ def get_budget_reviews(owner_email, budget_name):
         budget_name (str): Name of the budget.
 
     Returns:
-        list of dict: Each review includes reviewer_email, timestamp, rating, text.
+        list of dict: Each review includes reviewer, timestamp, rating, text.
     """
     with sqlite3.connect(DATABASE) as db:
         cursor = db.cursor()
@@ -973,7 +973,7 @@ def get_budget_reviews(owner_email, budget_name):
         rows = cursor.fetchall()
         return [
             {
-                'reviewer_email': row[0],
+                'reviewer': get_user_by_email(row[0])[1],
                 'timestamp': row[1],
                 'rating': row[2],
                 'text': row[3],

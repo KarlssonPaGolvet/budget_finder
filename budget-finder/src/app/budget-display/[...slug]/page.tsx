@@ -393,7 +393,7 @@ export default function PublicBudgetDisplay() {
 
                       {/* Reviewer name and rating */}
                       <p className="text-sm text-gray-800 mb-1 font-semibold">
-                        {review.reviewer_email} ({review.rating}/5)
+                        {review.reviewer} ({review.rating}/5)
                       </p>
 
                       {/* Auto-expanding read-only textarea */}

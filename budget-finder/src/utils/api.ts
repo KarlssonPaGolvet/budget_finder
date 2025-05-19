@@ -406,7 +406,7 @@ export const getMyReview = (
   }).toString();
 
   return request<{ message: string; review: {
-    reviewer_email: string;
+    reviewer: string;
     timestamp: string;
     rating: number;
     text: string;
