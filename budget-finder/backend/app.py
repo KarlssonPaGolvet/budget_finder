@@ -1,9 +1,11 @@
 from flask import Flask, request, jsonify
 from flask_cors import CORS
+from flask_socketio import SocketIO, emit, join_room
 from database_helper import *
 
 app = Flask(__name__)
 CORS(app)
+socketio = SocketIO(app, cors_allowed_origins="*")
 
 @app.route('/api/sign_up', methods=['POST'])
 def sign_up_route():
@@ -314,6 +316,12 @@ def create_budget_element_route():
         return jsonify({'error': "Budget not found"}), 404
 
     insert_budget_element(email, budget_name, element_name, amount, path, parent_path)
+
+    socketio.emit('budget_updated', {
+        'budget_name': budget_name,
+        'owner_email': email
+    }, to=f'{email}:{budget_name}')
+
     return jsonify({'message': "Budget element created successfully"}), 201
 
 @app.route('/api/get_budget_elements_by_parent', methods=['POST'])
@@ -383,6 +391,12 @@ def delete_budget_element_route():
         return jsonify({'error': "Invalid token"}), 401
 
     delete_budget_element_recursive(email, budget_name, path)
+
+    socketio.emit('budget_updated', {
+        'budget_name': budget_name,
+        'owner_email': email
+    }, to=f'{email}:{budget_name}')
+
     return jsonify({'message': f"Budget element '{path}' and all its children deleted successfully"}), 200
 
 @app.route('/api/update_budget_element_amount', methods=['PUT'])
@@ -419,6 +433,12 @@ def update_budget_element_amount_route():
         return jsonify({'error': "Invalid token"}), 401
 
     update_budget_element_amount_db(email, budget_name, path, new_amount)
+
+    socketio.emit('budget_updated', {
+        'budget_name': budget_name,
+        'owner_email': email
+    }, to=f'{email}:{budget_name}')
+
     return jsonify({'message': f"Amount for budget element '{path}' updated successfully"}), 200
 
 @app.route('/api/get_budget_element_amount', methods=['POST'])
@@ -490,6 +510,12 @@ def replace_keywords_route():
 
     try:
         replace_keywords(email, budget_name, keywords)
+
+        socketio.emit('budget_updated', {
+            'budget_name': budget_name,
+            'owner_email': email
+        }, to=f'{email}:{budget_name}')
+
         return jsonify({'message': "Keywords replaced successfully"}), 200
     except ValueError as e:
         return jsonify({'error': str(e)}), 400
@@ -557,6 +583,12 @@ def update_budget_status_route():
         return jsonify({'error': "Budget not found"}), 404
 
     update_budget_status(email, budget_name, new_status)
+
+    socketio.emit('budget_updated', {
+        'budget_name': budget_name,
+        'owner_email': email
+    }, to=f'{email}:{budget_name}')
+
     return jsonify({'message': f"Status updated to {new_status} successfully"}), 200
 
 @app.route('/api/get_budget_status', methods=['POST'])
@@ -691,6 +723,10 @@ def update_budget_element_status_route():
 
 
     update_budget_element_status(email, budget_name, path, new_status)
+    socketio.emit('budget_updated', {
+        'budget_name': budget_name,
+        'owner_email': email
+    }, to=f'{email}:{budget_name}')
 
     if new_status == 'private':
         set_all_children_private(email, budget_name, path)
@@ -734,6 +770,12 @@ def add_income_source_route():
         return jsonify({'error': "Missing required fields"}), 400
 
     add_income_source(email, budget_name, path, source_name, amount)
+
+    socketio.emit('budget_updated', {
+        'budget_name': budget_name,
+        'owner_email': email
+    }, to=f'{email}:{budget_name}')
+
     return jsonify({'message': "Income source added successfully"}), 201
 
 @app.route('/api/get_income_sources', methods=['POST'])
@@ -803,6 +845,12 @@ def delete_income_source_route():
         return jsonify({'error': "Missing required fields"}), 400
 
     delete_income_source(email, budget_name, path, source_name)
+
+    socketio.emit('budget_updated', {
+        'budget_name': budget_name,
+        'owner_email': email
+    }, to=f'{email}:{budget_name}')
+
     return jsonify({'message': "Income source deleted successfully"}), 200
 
 @app.route('/api/search_budgets', methods=['POST'])
@@ -1023,6 +1071,11 @@ def add_review_route():
         return jsonify({'error': "Missing required fields"}), 400
 
     add_budget_review(owner_email, budget_name, reviewer_email, rating, text)
+
+    socketio.emit('review_updated', {
+        'budget_name': budget_name,
+        'owner_email': owner_email
+    }, room=f'{owner_email}:{budget_name}')
     return jsonify({'message': "Review submitted successfully"}), 201
 
 @app.route('/api/delete_review', methods=['DELETE'])
@@ -1044,6 +1097,10 @@ def delete_review_route():
 
     deleted = delete_budget_review(owner_email, budget_name, reviewer_email)
     if deleted:
+        socketio.emit('review_deleted', {
+            'budget_name': budget_name,
+            'owner_email': owner_email
+        }, to=f'{email}:{budget_name}')
         return jsonify({'message': "Review deleted successfully"}), 200
     else:
         return jsonify({'error': "You are not authorized to delete this review"}), 403
@@ -1158,6 +1215,21 @@ def delete_saved_budget_route():
 
     return jsonify({'message': "Saved budget deleted successfully"}), 200
 
+@socketio.on('join_budget')
+def handle_join_budget(data):
+    """
+    Allows a client to join a Socket.IO room specific to a budget.
+
+    Expected data:
+        - 'budget_name': Name of the budget.
+        - 'owner_email': Email of the owner.
+    """
+    budget_name = data.get('budget_name')
+    owner_email = data.get('owner_email')
+    if budget_name and owner_email:
+        room = f'{owner_email}:{budget_name}'
+        join_room(room)
+
 if __name__ == '__main__':
     init_db()
-    app.run(debug=True)
+    socketio.run(app, debug=True)

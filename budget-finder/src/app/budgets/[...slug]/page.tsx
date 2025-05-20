@@ -23,6 +23,7 @@ import {
   updateLastUpdated,
   getLastUpdated,
 } from '@/utils/api';
+import { socket } from '@/utils/socket';
 
 export default function BudgetPage() {
   // Get the dynamic URL parameter "slug" which is an array representing the path in budget hierarchy
@@ -150,6 +151,7 @@ export default function BudgetPage() {
       // Fetch updated child elements list
       const { elements: updatedElements } = await getBudgetElementsByParent(token, slug[0], path, ownerEmail);
       setElements(updatedElements);
+      socket.emit('budget_updated', { budget_name: slug[0], owner_email: ownerEmail });
       setExpenditure('');
       setAmount('');
       setElementError('');
@@ -173,6 +175,7 @@ export default function BudgetPage() {
         setLastUpdated(last_updated);
         setOther(parsed);
         setNewTotal('');
+        socket.emit('budget_updated', { budget_name: slug[0], owner_email: ownerEmail });
       } catch (err) {
         console.error(err);
       }
@@ -191,6 +194,7 @@ export default function BudgetPage() {
       setLastUpdated(last_updated);
       // Remove element from local state after deletion
       setElements(elements.filter(el => el.path !== childPath));
+      socket.emit('budget_updated', { budget_name: slug[0], owner_email: ownerEmail });
     } catch (err) {
       console.error(err);
     }
@@ -221,6 +225,7 @@ export default function BudgetPage() {
       setKeywords(keywordArray);
       setNewKeywordsInput('');
       setKeywordError('');
+      socket.emit('budget_updated', { budget_name: slug[0], owner_email: ownerEmail });
     } catch (err) {
       console.error(err);
       alert('Failed to update keywords.');
@@ -248,6 +253,7 @@ export default function BudgetPage() {
       // Refresh child elements after status change
       const { elements: updatedElements } = await getBudgetElementsByParent(token, slug[0], path, ownerEmail);
       setElements(updatedElements);
+      socket.emit('budget_updated', { budget_name: slug[0], owner_email: ownerEmail });
     } catch (err) {
       console.error(err);
       alert('Failed to update status.');
@@ -271,6 +277,7 @@ export default function BudgetPage() {
       await fetchIncomeSources(token, ownerEmail); // Refresh income sources list
       setIncomeName('');
       setIncomeAmount('');
+      socket.emit('budget_updated', { budget_name: slug[0], owner_email: ownerEmail });
     } catch (err) {
       console.error(err);
     }
@@ -287,6 +294,7 @@ export default function BudgetPage() {
       const { last_updated } = await getLastUpdated(token, slug[0], ownerEmail);
       setLastUpdated(last_updated);
       await fetchIncomeSources(token, ownerEmail); // Refresh after deletion
+      socket.emit('budget_updated', { budget_name: slug[0], owner_email: ownerEmail });
     } catch (err) {
       console.error(err);
     }

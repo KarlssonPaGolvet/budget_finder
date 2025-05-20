@@ -20,6 +20,8 @@ import {
   deleteReview,
   savePublicBudget,
 } from '@/utils/api';
+import { socket } from '@/utils/socket'; 
+
 
 export default function PublicBudgetDisplay() {
   // Get URL parameters and search query params
@@ -72,26 +74,24 @@ export default function PublicBudgetDisplay() {
   // Effect hook to load budget data on mount and when slug or ownerEmail changes
   useEffect(() => {
     const token = sessionStorage.getItem('token');
-    setIsSignedIn(!!token); // Track if user is signed in
+    setIsSignedIn(!!token);
 
-    // If user is signed in, fetch their email for context
     if (token) {
       getUserData(token)
         .then((res) => setUserEmail(res.email))
-        .catch(() => setUserEmail(null)); // Clear if error
+        .catch(() => setUserEmail(null));
     }
 
-    // Ensure required parameters exist before proceeding
     if (!budgetName || !ownerEmail) return;
 
-    // Load all required budget data in parallel using Promise.all
+    // First load data
     Promise.all([
-      getLastUpdated(token, budgetName, ownerEmail),               // Fetch last updated timestamp
-      getBudgetElementAmount(token, budgetName, path, ownerEmail), // Fetch budget amount
-      getKeywords(token, budgetName, ownerEmail),                  // Fetch keywords
-      getBudgetElementsByParent(token, budgetName, path, ownerEmail), // Fetch child elements
-      getIncomeSources(token, budgetName, path, ownerEmail),       // Fetch income sources
-      getPublicBudgetOwnerUsername(budgetName, ownerEmail),        // Fetch creator's username
+      getLastUpdated(token, budgetName, ownerEmail),
+      getBudgetElementAmount(token, budgetName, path, ownerEmail),
+      getKeywords(token, budgetName, ownerEmail),
+      getBudgetElementsByParent(token, budgetName, path, ownerEmail),
+      getIncomeSources(token, budgetName, path, ownerEmail),
+      getPublicBudgetOwnerUsername(budgetName, ownerEmail),
       getReviews(budgetName, ownerEmail),
     ])
       .then(([{ last_updated }, { amount }, { keywords }, { elements }, { income_sources }, { username }, { reviews }]) => {
@@ -113,13 +113,60 @@ export default function PublicBudgetDisplay() {
         console.error(err);
         setError('Failed to load public budget.');
       })
-      .finally(() => setLoading(false)); // Set loading to false after all requests finish
+      .finally(() => setLoading(false));
+
     if (token) {
       getMyReview(token, budgetName, ownerEmail)
         .then((res) => setMyReview(res.review))
-        .catch(() => setMyReview(null)); // Don't block main load on review error
+        .catch(() => setMyReview(null));
     }
+
+    // Only now set up socket
+    const roomId = `${ownerEmail}:${budgetName}`;
+    socket.connect();
+
+    socket.emit('join_budget', {
+      budget_name: budgetName,
+      owner_email: ownerEmail,
+    });
+
+
+    socket.on('review_updated', async () => {
+      try {
+        const updated = await getReviews(budgetName, ownerEmail);
+        setReviews(updated.reviews);
+        const avg = updated.reviews.reduce((sum, r) => sum + r.rating, 0) / updated.reviews.length;
+        setAverageRating(avg);
+      } catch (err) {
+        console.error("Failed to refresh reviews after update");
+      }
+    });
+
+    socket.on('budget_updated', async () => {
+      try {
+        const [amountData, keywordsData, elementsData, incomeData, timestampData] = await Promise.all([
+          getBudgetElementAmount(null, budgetName, path, ownerEmail),
+          getKeywords(null, budgetName, ownerEmail),
+          getBudgetElementsByParent(null, budgetName, path, ownerEmail),
+          getIncomeSources(null, budgetName, path, ownerEmail),
+          getLastUpdated(null, budgetName, ownerEmail),
+        ]);
+        setAmount(amountData.amount);
+        setKeywords(keywordsData.keywords);
+        setElements(elementsData.elements);
+        setIncomeSources(incomeData.income_sources);
+        setLastUpdated(timestampData.last_updated);
+      } catch (err) {
+        console.error("Failed to update budget data via socket");
+      }
+    });
+
+    return () => {
+      socket.emit('leave_room', roomId);
+      socket.disconnect();
+    };
   }, [slug, ownerEmail]);
+
 
   useEffect(() => {
     if (textareaRef.current) {
