@@ -412,3 +412,44 @@ export const getMyReview = (
     text: string;
   } }>(`/get_review?${query}`, 'GET', token);
 };
+
+export const savePublicBudget = (
+  token: string,
+  budget_name: string,
+  owner_email: string
+) =>
+  request<{ message: string }>('/save_budget', 'POST', token, {
+    budget_name,
+    owner_email,
+  });
+
+export const getSavedBudgets = (token: string) =>
+  request<{ saved_budgets: {
+    original_owner_email: string;
+    original_budget_name: string;
+    saved_name: string;
+    saved_at: string;
+  }[] }>('/get_saved_budgets', 'GET', token);
+
+export const getSavedBudget = (
+  token: string,
+  original_budget_name: string,
+  original_owner_email: string
+) => {
+  const query = new URLSearchParams({
+    original_budget_name,
+    original_owner_email,
+  }).toString();
+
+  return request<{ snapshot: any }>(`/get_saved_budget?${query}`, 'GET', token);
+};
+
+export const deleteSavedBudget = (
+  token: string,
+  original_budget_name: string,
+  original_owner_email: string
+) =>
+  request<{ message: string }>('/delete_saved_budget', 'DELETE', token, {
+    original_budget_name,
+    original_owner_email,
+  });

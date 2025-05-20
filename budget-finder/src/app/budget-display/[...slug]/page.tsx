@@ -18,6 +18,7 @@ import {
   addReview,
   getMyReview,
   deleteReview,
+  savePublicBudget,
 } from '@/utils/api';
 
 export default function PublicBudgetDisplay() {
@@ -65,7 +66,8 @@ export default function PublicBudgetDisplay() {
   } | null>(null);
   const [deletingReview, setDeletingReview] = useState(false);
   const isOwner = userEmail === ownerEmail;
-
+  const [saving, setSaving] = useState(false);
+  const [saveSuccess, setSaveSuccess] = useState(false);
 
   // Effect hook to load budget data on mount and when slug or ownerEmail changes
   useEffect(() => {
@@ -141,6 +143,22 @@ export default function PublicBudgetDisplay() {
       setMyReview(myReview.review);
     } catch (e) {
       console.error('Failed to post review', e);
+    }
+  };
+
+  const handleSaveBudget = async () => {
+    const token = sessionStorage.getItem('token');
+    if (!token || !budgetName || !ownerEmail) return;
+    setSaving(true);
+    try {
+      await savePublicBudget(token, budgetName, ownerEmail);
+      setSaveSuccess(true);
+      setTimeout(() => setSaveSuccess(false), 3000); // Temporary success message
+    } catch (e) {
+      console.error("Failed to save budget", e);
+      alert("Could not save budget. Please try again.");
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -295,6 +313,26 @@ export default function PublicBudgetDisplay() {
                   ${remainingAmount.toFixed(2)}
                 </p>
               </div>
+
+              {/* Save budget button */}
+              {isSignedIn && !isOwner && (
+                <div className="mb-6">
+                  <p className="text-xs text-gray-600 mb-2">
+                    Attention! Only public parts of the budget will be saved. 
+                  </p>
+                  <button
+                    onClick={handleSaveBudget}
+                    disabled={saving}
+                    className="px-4 py-2 bg-yellow-500 text-white rounded hover:bg-yellow-600 disabled:opacity-50"
+                  >
+                    {saving ? 'Saving...' : 'Save Budget'}
+                  </button>
+                  {saveSuccess && (
+                    <p className="text-green-600 text-sm mt-1">Budget saved to your account!</p>
+                  )}
+                </div>
+              )}
+
               {/* Reviews section */}
               <div className="mb-10">
                 <h2 className="text-xl font-semibold mb-2">Reviews</h2>

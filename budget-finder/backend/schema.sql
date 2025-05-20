@@ -80,3 +80,13 @@ CREATE TABLE IF NOT EXISTS budget_reviews (
 
     PRIMARY KEY (owner_email, budget_name, reviewer_email) -- one review per reviewer per budget
 );
+
+CREATE TABLE IF NOT EXISTS saved_budgets (
+    user_email TEXT,
+    original_owner_email TEXT,
+    original_budget_name TEXT,
+    saved_name TEXT,
+    saved_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    snapshot_json TEXT,
+    PRIMARY KEY (user_email, original_budget_name, original_owner_email)
+);

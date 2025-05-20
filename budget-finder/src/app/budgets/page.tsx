@@ -3,7 +3,14 @@
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import NavbarSignedIn from '@/components/NavbarSignedIn';
-import { createBudget, getBudgets, deleteBudget, getBudgetStatus } from '@/utils/api';
+import { 
+  createBudget, 
+  getBudgets, 
+  deleteBudget, 
+  getBudgetStatus,
+  getSavedBudgets,
+  deleteSavedBudget,
+ } from '@/utils/api';
 
 // Defines the shape of a budget object with its name and status
 interface NamedBudget {
@@ -22,6 +29,8 @@ export default function BudgetsPage() {
   const [inputValue, setInputValue] = useState('');
   // State to track loading status while fetching budgets
   const [loading, setLoading] = useState(true);
+  // State to hold saved budgets 
+  const [savedBudgets, setSavedBudgets] = useState<any[]>([]);
   // Next.js router hook to programmatically navigate between pages
   const router = useRouter();
 
@@ -51,6 +60,8 @@ export default function BudgetsPage() {
           })
         );
         setBudgets(detailedBudgets); // Update state with detailed budgets
+        const saved = await getSavedBudgets(token);
+        setSavedBudgets(saved.saved_budgets);
       } catch (err: any) {
         setError(err.message || 'Failed to fetch budgets'); // Handle fetch error
       } finally {
@@ -221,6 +232,43 @@ export default function BudgetsPage() {
             </button>
           )}
         </div>
+        {savedBudgets.length > 0 && (
+          <div className="mt-10 bg-white shadow-md rounded-lg p-6">
+            <h2 className="text-2xl font-bold mb-4 text-gray-700">Saved Budgets</h2>
+            <ul>
+              {savedBudgets.map((sb, i) => (
+                <li key={i} className="flex justify-between items-center py-2 border-b border-gray-200">
+                  <div>
+                    <span className="text-blue-600 cursor-pointer hover:underline"
+                      onClick={() => router.push(`/saved-budgets/${encodeURIComponent(sb.saved_name)}?original_budget=${encodeURIComponent(sb.original_budget_name)}&original_owner=${encodeURIComponent(sb.original_owner_email)}`)}
+                    >
+                      {sb.saved_name}
+                    </span>
+                    <span className="ml-2 text-xs text-gray-500">(Saved: {new Date(sb.saved_at).toLocaleString()})</span>
+                  </div>
+                  <button
+                    onClick={async () => {
+                      if (!confirm("Delete this saved budget?")) return;
+                      try {
+                        const token = sessionStorage.getItem('token');
+                        if (!token) return;
+                        await deleteSavedBudget(token, sb.original_budget_name, sb.original_owner_email);
+                        setSavedBudgets(savedBudgets.filter(b =>
+                          !(b.original_budget_name === sb.original_budget_name && b.original_owner_email === sb.original_owner_email)
+                        ));
+                      } catch (err) {
+                        alert("Failed to delete saved budget.");
+                      }
+                    }}
+                    className="text-red-500 hover:text-red-700 ml-4"
+                  >
+                    🗑️
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
       </div>
     </div>
   );

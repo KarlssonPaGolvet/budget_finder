@@ -2,6 +2,7 @@ import sqlite3
 import random
 import string
 from datetime import datetime, timezone # Import datetime for timestamping
+import json
 
 DATABASE = 'database.db'
 
@@ -700,6 +701,9 @@ def get_income_sources(requester_email, owner_email, budget_name, element_path):
         list of tuples: Each tuple is (source_name, amount) or empty list if access denied.
     """
     with sqlite3.connect(DATABASE) as db:
+        print("owner_email", owner_email)
+        print("budget_name", budget_name)
+        print("element_path", element_path)
         cursor = db.cursor()
 
         cursor.execute("SELECT status FROM budgets WHERE user_email = ? AND name = ?", (owner_email, budget_name))
@@ -707,7 +711,7 @@ def get_income_sources(requester_email, owner_email, budget_name, element_path):
         if not row:
             return []
         budget_status = row[0]
-
+        
         if requester_email != owner_email:
             if budget_status != 'public':
                 return []
@@ -1009,3 +1013,137 @@ def get_specific_budget_review(owner_email, budget_name, reviewer_email):
                 'text': row[3],
             }
         return None
+
+def collect_public_elements_and_income(owner_email, budget_name, path):
+    """
+    Recursively collects all public budget elements starting from a path, including their income sources.
+
+    Returns:
+        (elements: list of tuples, income_sources: list of dicts)
+    """
+    with sqlite3.connect(DATABASE) as db:
+        cursor = db.cursor()
+        cursor.execute("""
+            SELECT name, amount, path, parent_path, status
+            FROM budget_elements
+            WHERE user_email = ? AND budget_name = ? AND parent_path = ? AND status = 'public'
+        """, (owner_email, budget_name, path))
+        rows = cursor.fetchall()
+
+    all_elements = []
+    all_income_sources = []
+
+    for name, amount, element_path, parent_path, status in rows:
+        # Add this public element
+        all_elements.append((name, amount, element_path, parent_path, status))
+
+        # Fetch its income sources
+        sources = get_income_sources(None, owner_email, budget_name, element_path)
+        for source_name, source_amount in sources:
+            all_income_sources.append({
+                'path': element_path,
+                'source_name': source_name,
+                'amount': source_amount
+            })
+
+        # Recurse into children
+        sub_elements, sub_incomes = collect_public_elements_and_income(owner_email, budget_name, element_path)
+        all_elements.extend(sub_elements)
+        all_income_sources.extend(sub_incomes)
+
+    return all_elements, all_income_sources
+
+def generate_public_budget_snapshot(owner_email, budget_name):
+    """
+    Constructs a full snapshot of a public budget, including all public elements and income sources.
+
+    Returns:
+        dict: Full snapshot containing amount, keywords, public elements, and their income sources.
+    """
+    amount = get_budget_element_amount(None, owner_email, budget_name, budget_name)
+    keywords = get_keywords(None, owner_email, budget_name)
+
+    # Collect all nested public elements and income
+    elements, income_sources = collect_public_elements_and_income(owner_email, budget_name, budget_name)
+
+    return {
+        'budget_name': budget_name,
+        'amount': amount,
+        'keywords': keywords,
+        'elements': [
+            {
+                'name': e[0],
+                'amount': e[1],
+                'path': e[2],
+                'parent_path': e[3],
+                'status': e[4]
+            } for e in elements
+        ],
+        'income_sources': income_sources
+    }
+
+def save_public_budget_snapshot(user_email, budget_name, owner_email, snapshot):
+    with sqlite3.connect(DATABASE) as db:
+        cursor = db.cursor()
+        cursor.execute("""
+            INSERT OR REPLACE INTO saved_budgets
+            (user_email, original_budget_name, original_owner_email, snapshot_json, saved_name)
+            VALUES (?, ?, ?, ?, ?)
+        """, (
+            user_email,
+            budget_name,
+            owner_email,
+            json.dumps(snapshot),
+            budget_name  # saved_name = same as original by default
+        ))
+        db.commit()
+
+def get_all_saved_budgets_for_user(user_email):
+    """
+    Retrieves all saved budget snapshots for a specific user.
+    """
+    with sqlite3.connect(DATABASE) as db:
+        cursor = db.cursor()
+        cursor.execute("""
+            SELECT original_owner_email, original_budget_name, saved_name, saved_at
+            FROM saved_budgets
+            WHERE user_email = ?
+            ORDER BY saved_at DESC
+        """, (user_email,))
+        rows = cursor.fetchall()
+        return [
+            {
+                'original_owner_email': row[0],
+                'original_budget_name': row[1],
+                'saved_name': row[2],
+                'saved_at': row[3]
+            }
+            for row in rows
+        ]
+
+def get_specific_saved_budget(user_email, original_owner_email, original_budget_name):
+    """
+    Retrieves a specific saved budget snapshot.
+    """
+    with sqlite3.connect(DATABASE) as db:
+        cursor = db.cursor()
+        cursor.execute("""
+            SELECT snapshot_json
+            FROM saved_budgets
+            WHERE user_email = ? AND original_owner_email = ? AND original_budget_name = ?
+        """, (user_email, original_owner_email, original_budget_name))
+        row = cursor.fetchone()
+        return json.loads(row[0]) if row else None
+
+def delete_saved_budget(user_email, original_owner_email, original_budget_name):
+    """
+    Deletes a specific saved budget snapshot.
+    """
+    with sqlite3.connect(DATABASE) as db:
+        cursor = db.cursor()
+        cursor.execute("""
+            DELETE FROM saved_budgets
+            WHERE user_email = ? AND original_owner_email = ? AND original_budget_name = ?
+        """, (user_email, original_owner_email, original_budget_name))
+        db.commit()
+        return cursor.rowcount > 0

@@ -1081,6 +1081,83 @@ def get_review_route():
     else:
         return jsonify({'error': "Review not found"}), 404
 
+@app.route('/api/save_budget', methods=['POST'])
+def save_budget_route():
+    token = request.headers.get('Authorization')
+    data = request.get_json()
+    budget_name = data.get('budget_name')
+    owner_email = data.get('owner_email')
+
+    if not token or not budget_name or not owner_email:
+        return jsonify({'error': "Missing token or budget info"}), 400
+
+    user_email = get_email_by_token(token)
+    if not user_email:
+        return jsonify({'error': "Invalid token"}), 401
+
+    try:
+        snapshot = generate_public_budget_snapshot(owner_email, budget_name)
+        save_public_budget_snapshot(user_email, budget_name, owner_email, snapshot)
+        return jsonify({'message': "Budget snapshot saved"}), 201
+
+    except Exception as e:
+        print("Snapshot saving error:", e)
+        return jsonify({'error': "Could not retrieve budget snapshot"}), 500
+
+@app.route('/api/get_saved_budgets', methods=['GET'])
+def get_saved_budgets_route():
+    token = request.headers.get('Authorization')
+    if not token:
+        return jsonify({'error': "Missing token"}), 400
+
+    user_email = get_email_by_token(token)
+    if not user_email:
+        return jsonify({'error': "Invalid token"}), 401
+
+    saved = get_all_saved_budgets_for_user(user_email)
+    print(saved)
+    return jsonify({'saved_budgets': saved}), 200
+
+@app.route('/api/get_saved_budget', methods=['GET'])
+def get_saved_budget_route():
+    token = request.headers.get('Authorization')
+    original_owner_email = request.args.get('original_owner_email')
+    original_budget_name = request.args.get('original_budget_name')
+
+    if not token or not original_owner_email or not original_budget_name:
+        return jsonify({'error': "Missing token or parameters"}), 400
+
+    user_email = get_email_by_token(token)
+    if not user_email:
+        return jsonify({'error': "Invalid token"}), 401
+
+    snapshot = get_specific_saved_budget(user_email, original_owner_email, original_budget_name)
+    print(snapshot)
+    if snapshot is None:
+        return jsonify({'error': "Saved budget not found"}), 404
+
+    return jsonify({'snapshot': snapshot}), 200
+
+@app.route('/api/delete_saved_budget', methods=['DELETE'])
+def delete_saved_budget_route():
+    token = request.headers.get('Authorization')
+    data = request.get_json()
+    original_owner_email = data.get('original_owner_email')
+    original_budget_name = data.get('original_budget_name')
+
+    if not token or not original_owner_email or not original_budget_name:
+        return jsonify({'error': "Missing token or budget info"}), 400
+
+    user_email = get_email_by_token(token)
+    if not user_email:
+        return jsonify({'error': "Invalid token"}), 401
+
+    success = delete_saved_budget(user_email, original_owner_email, original_budget_name)
+    if not success:
+        return jsonify({'error': "Saved budget not found"}), 404
+
+    return jsonify({'message': "Saved budget deleted successfully"}), 200
+
 if __name__ == '__main__':
     init_db()
     app.run(debug=True)
