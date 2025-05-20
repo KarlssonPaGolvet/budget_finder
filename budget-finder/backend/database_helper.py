@@ -3,6 +3,7 @@ import random
 import string
 from datetime import datetime, timezone # Import datetime for timestamping
 import json
+import bcrypt
 
 DATABASE = 'database.db'
 
@@ -14,6 +15,13 @@ def init_db():
     with sqlite3.connect(DATABASE) as db:
         with open('schema.sql', 'r') as f:
             db.executescript(f.read())
+
+def hash_password(password: str) -> str:
+    hashed = bcrypt.hashpw(password.encode('utf-8'), bcrypt.gensalt())
+    return hashed.decode('utf-8')
+
+def check_password(password: str, hashed_password: str) -> bool:
+    return bcrypt.checkpw(password.encode('utf-8'), hashed_password.encode('utf-8'))
 
 def generate_token(length=36):
     """
@@ -70,8 +78,9 @@ def insert_user(email, username, password):
         None
     """
     with sqlite3.connect(DATABASE) as db:
+        hashed_pw = hash_password(password)
         cursor = db.cursor()
-        cursor.execute("INSERT INTO users (email, username, password) VALUES (?, ?, ?)", (email, username, password))
+        cursor.execute("INSERT INTO users (email, username, password) VALUES (?, ?, ?)", (email, username, hashed_pw))
         db.commit()
 
 def get_token(email):
@@ -119,8 +128,11 @@ def validate_login(email, password):
     """
     with sqlite3.connect(DATABASE) as db:
         cursor = db.cursor()
-        cursor.execute("SELECT * FROM users WHERE email = ? AND password = ?", (email, password))
-        return cursor.fetchone() is not None
+        result = cursor.execute("SELECT password FROM users WHERE email = ?", (email,)).fetchone()
+        if not result:
+            return False
+        stored_hash = result[0]
+        return check_password(password, stored_hash)
 
 def delete_logged_in_user(token):
     """
@@ -173,7 +185,7 @@ def get_user_info(email):
         cursor = db.cursor()
         cursor.execute("SELECT email, username FROM users WHERE email = ?", (email,))
         return cursor.fetchone()
-
+    
 def update_username_db(email, new_username):
     """
     Updates the username of a user identified by their email address.
@@ -190,37 +202,38 @@ def update_username_db(email, new_username):
         cursor.execute("UPDATE users SET username = ? WHERE email = ?", (new_username, email))
         db.commit()
 
+def update_password_db(email, new_password):
+    """
+    Updates a user's password in the database (hashed using bcrypt).
+
+    Args:
+        email (str): The user's email address.
+        new_password (str): The new plain-text password.
+
+    Returns:
+        None
+    """
+    hashed_password = hash_password(new_password)
+    with sqlite3.connect(DATABASE) as db:
+        cursor = db.cursor()
+        cursor.execute("UPDATE users SET password = ? WHERE email = ?", (hashed_password, email))
+        db.commit()
+
 def get_user_password(email):
     """
-    Retrieves the password associated with a user's email.
+    Retrieves the hashed password associated with a user's email.
 
     Args:
         email (str): The user's email address.
 
     Returns:
-        str or None: The password if found, otherwise None.
+        str or None: The hashed password if found, otherwise None.
     """
     with sqlite3.connect(DATABASE) as db:
         cursor = db.cursor()
         cursor.execute("SELECT password FROM users WHERE email = ?", (email,))
         result = cursor.fetchone()
         return result[0] if result else None
-
-def update_password_db(email, new_password):
-    """
-    Updates a user's password in the database.
-
-    Args:
-        email (str): The user's email address.
-        new_password (str): The new password to be stored.
-
-    Returns:
-        None
-    """
-    with sqlite3.connect(DATABASE) as db:
-        cursor = db.cursor()
-        cursor.execute("UPDATE users SET password = ? WHERE email = ?", (new_password, email))
-        db.commit()
 
 def create_budget(email, budget_name):
     """

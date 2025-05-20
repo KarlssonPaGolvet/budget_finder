@@ -2,6 +2,7 @@ from flask import Flask, request, jsonify
 from flask_cors import CORS
 from flask_socketio import SocketIO, emit, join_room
 from database_helper import *
+import bcrypt
 
 app = Flask(__name__)
 CORS(app)
@@ -181,11 +182,11 @@ def update_password_route():
     if not email:
         return jsonify({'error': "Invalid token"}), 401
 
-    current_password = get_user_password(email)
-    if not current_password:
+    current_password_hash = get_user_password(email)
+    if not current_password_hash:
         return jsonify({'error': "User not found"}), 404
 
-    if current_password != old_password:
+    if not bcrypt.checkpw(old_password.encode('utf-8'), current_password_hash.encode('utf-8')):
         return jsonify({'error': "Old password is incorrect"}), 400
 
     update_password_db(email, new_password)
