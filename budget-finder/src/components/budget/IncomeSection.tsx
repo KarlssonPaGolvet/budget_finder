@@ -1,10 +1,12 @@
 import React from 'react';
 
+// Interface for an income source
 interface IncomeSource {
   source_name: string;
   amount: number;
 }
 
+// Interface for the props
 interface IncomeSectionProps {
   incomeSources: IncomeSource[];
   incomeName: string;
@@ -15,6 +17,8 @@ interface IncomeSectionProps {
   handleDeleteIncomeSource: (name: string) => void;
 }
 
+// IncomeSection component
+// This component allows the user to add, view, and delete income sources.
 const IncomeSection: React.FC<IncomeSectionProps> = ({
   incomeSources,
   incomeName,
@@ -26,29 +30,32 @@ const IncomeSection: React.FC<IncomeSectionProps> = ({
 }) => {
   return (
     <div className="mb-6">
+      {/* Header for the income section */}
       <h2 className="text-xl font-semibold mb-2">Income Sources</h2>
 
+      {/* Input fields for adding a new income source */}
       <input
         type="text"
         placeholder="Source Name"
         value={incomeName}
-        onChange={(e) => setIncomeName(e.target.value)}
+        onChange={(e) => setIncomeName(e.target.value)} // Set the state for the income source name
         className="border px-3 py-1 mr-2 rounded"
       />
       <input
         type="number"
         placeholder="Amount"
         value={incomeAmount}
-        onChange={(e) => setIncomeAmount(e.target.value)}
+        onChange={(e) => setIncomeAmount(e.target.value)} // Set the state for the income amount
         className="border px-3 py-1 mr-2 rounded"
       />
       <button
-        onClick={handleAddIncomeSource}
+        onClick={handleAddIncomeSource} // Function to handle adding a new income source
         className="bg-blue-500 text-white px-4 py-1 rounded hover:bg-blue-600"
       >
         Add Income
       </button>
 
+      {/* List of current income sources */}
       <ul className="mt-3">
         {incomeSources.map((src, i) => (
           <li key={i} className="flex justify-between items-center">
@@ -56,7 +63,7 @@ const IncomeSection: React.FC<IncomeSectionProps> = ({
               {src.source_name}: ${src.amount}
             </span>
             <button
-              onClick={() => handleDeleteIncomeSource(src.source_name)}
+              onClick={() => handleDeleteIncomeSource(src.source_name)} // Function to handle deleting an income source
               className="text-red-500 hover:text-red-700"
             >
               🗑️

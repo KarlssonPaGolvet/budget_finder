@@ -1,5 +1,6 @@
 import React from 'react';
 
+// Interface for the props
 interface BudgetHeaderProps {
   currentName: string;
   lastUpdated: string | null;
@@ -7,6 +8,8 @@ interface BudgetHeaderProps {
   handleToggleStatus: () => void;
 }
 
+// BudgetHeader component
+// This component displays the budget title, last updated timestamp, and a button to toggle the visibility status of the budget.
 const BudgetHeader: React.FC<BudgetHeaderProps> = ({
   currentName,
   lastUpdated,
@@ -20,7 +23,7 @@ const BudgetHeader: React.FC<BudgetHeaderProps> = ({
         <h1 className="text-3xl font-bold">Budget: {currentName}</h1>
         {lastUpdated && (
           <span className="text-sm text-gray-500 ml-4 whitespace-nowrap">
-            Last updated: {new Date(lastUpdated).toLocaleString()}
+            Last updated: {new Date(lastUpdated).toLocaleString()} 
           </span>
         )}
       </div>
@@ -28,7 +31,7 @@ const BudgetHeader: React.FC<BudgetHeaderProps> = ({
       {/* Toggle visibility button */}
       <div className="mb-4">
         <button
-          onClick={handleToggleStatus}
+          onClick={handleToggleStatus} // Function to toggle the visibility status
           className={`w-24 px-4 py-1 rounded text-white font-semibold transition-colors duration-200 ${
             elementStatus === 'public'
               ? 'bg-green-500 hover:bg-green-600'
