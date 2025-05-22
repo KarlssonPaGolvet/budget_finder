@@ -9,9 +9,19 @@ app = Flask(__name__)
 CORS(app)
 socketio = SocketIO(app, cors_allowed_origins="*")
 
+# --- Decorators ---
 def check_required_token(func):
+    """
+    Decorator to check if the request contains a valid token in the Authorization header.
+    If the token is valid, it retrieves the user's email and passes it to the wrapped function.
+    If the token is missing or invalid, it returns an error response.
+    """
     @wraps(func)
     def wrapper(*args, **kwargs):
+        """
+        Retrieves the token from the request headers and validates it.
+        If valid, retrieves the user's email and calls the wrapped function.
+        """
         token = request.headers.get('Authorization')
         if not token:
             return jsonify({'error': "Missing token"}), 400
@@ -22,33 +32,39 @@ def check_required_token(func):
     return wrapper
 
 def check_optional_token(func):
+    """
+    Decorator to check if the request contains a valid token in the Authorization header.
+    If the token is valid, it retrieves the user's email and passes it to the wrapped function.
+    If the token is missing or invalid, it calls the wrapped function with None as the email.
+    """
     @wraps(func)
     def wrapper(*args, **kwargs):
+        """
+        Retrieves the token from the request headers and validates it.
+        If valid, retrieves the user's email and calls the wrapped function.
+        If invalid or missing, calls the wrapped function with None as the email.
+        """
         token = request.headers.get('Authorization')
         email = get_email_by_token(token) if token else None
         return func(email, *args, **kwargs)  # email is None if not logged in
     return wrapper
 
-
+# --- Request functions ---
 
 @app.route('/api/sign_up', methods=['POST'])
 def sign_up_route():
     """
-    Handles user sign-up by registering a new user in the database.
-
+    Handles user sign-up by validating the provided email, username, and password.
     Expects:
         JSON body with 'email', 'username', and 'password'.
-
     Returns:
-        201 Created: If the user was successfully registered.
+        201 Created: If the user was successfully created.
         400 Bad Request: If any required field is missing.
         409 Conflict: If the email or username already exists.
     """
-    data = request.get_json()
-    email = data.get('email')
-    username = data.get('username')
-    password = data.get('password')
-
+    email = request.get_json().get('email')
+    username = request.get_json().get('username')
+    password = request.get_json().get('password')
     if not email or not username or not password:
         return jsonify({'error': "Missing email, username or password"}), 400
 
@@ -63,20 +79,16 @@ def sign_up_route():
 @app.route('/api/sign_in', methods=['POST'])
 def sign_in_route():
     """
-    Authenticates a user and returns an access token.
-
+    Handles user sign-in by validating the provided credentials and returning a token.
     Expects:
         JSON body with 'email' and 'password'.
-
     Returns:
-        200 OK: If login is successful, with a token in the response body.
-        400 Bad Request: If required fields are missing.
-        401 Unauthorized: If login credentials are incorrect.
+        200 OK: If the user was successfully logged in and a token is returned.
+        400 Bad Request: If any required field is missing.
+        401 Unauthorized: If the credentials are invalid.
     """
-    data = request.get_json()
-    email = data.get('email')
-    password = data.get('password')
-
+    email = request.get_json().get('email')
+    password = request.get_json().get('password')
     if not email or not password:
         return jsonify({'error': "Missing email or password"}), 400
 
@@ -93,15 +105,13 @@ def sign_in_route():
 @app.route('/api/sign_out', methods=['DELETE'])
 def sign_out_route():
     """
-    Logs out a user by deleting their token from the session table.
-
-    Requires:
-        'Authorization' header with the user's token.
-
+    Logs out a user by deleting their token.
+    Expects:
+        'Authorization' header with the token.
     Returns:
-        200 OK: If the user was successfully signed out.
-        401 Unauthorized: If the token is missing.
-        404 Not Found: If the token is invalid or the user does not exist.
+        200 OK: If the user was successfully logged out.
+        400 Bad Request: If the token is missing.
+        401 Unauthorized: If the token is invalid.
     """
     token = request.headers.get('Authorization')
     if not token:
@@ -117,15 +127,13 @@ def sign_out_route():
 @check_required_token
 def get_user_data_route(email):
     """
-    Retrieves the authenticated user's email and username.
-
+    Retrieves user data for the authenticated user.
     Requires:
         'Authorization' header with a valid token.
-
     Returns:
-        200 OK: On success, returns user email and username.
+        200 OK: If the user data was successfully retrieved.
         400 Bad Request: If token is missing.
-        401 Unauthorized: If token is invalid.
+        401 Unauthorized: If the token is invalid.
         404 Not Found: If the user does not exist.
     """
     user = get_user_info(email)
@@ -139,18 +147,16 @@ def get_user_data_route(email):
 def update_username_route(email):
     """
     Updates the username of the authenticated user.
-
     Requires:
         'Authorization' header with a valid token.
-        JSON body with 'username' (the new desired username).
-
+        JSON body with 'username' (the new username).
     Returns:
         200 OK: If the username was successfully updated.
-        400 Bad Request: If token or new username is missing, or username is already taken.
+        400 Bad Request: If token or required fields are missing.
         401 Unauthorized: If the token is invalid.
+        404 Not Found: If the user does not exist.
     """
-    new_username = request.json.get('username')
-
+    new_username = request.get_json().get('username')
     if not new_username:
         return jsonify({'error': "New username is required"}), 400
 
@@ -164,21 +170,18 @@ def update_username_route(email):
 @check_required_token
 def update_password_route(email):
     """
-    Updates the password for the authenticated user.
-
+    Updates the password of the authenticated user.
     Requires:
         'Authorization' header with a valid token.
         JSON body with 'new_password' and 'old_password'.
-
     Returns:
-        200 OK: If the password was updated successfully.
-        400 Bad Request: If required fields are missing or new password matches old one.
-        401 Unauthorized: If token is invalid.
+        200 OK: If the password was successfully updated.
+        400 Bad Request: If token or required fields are missing.
+        401 Unauthorized: If the token is invalid.
         404 Not Found: If the user does not exist.
     """
-    new_password = request.json.get('new_password')
-    old_password = request.json.get('old_password')
-
+    new_password = request.get_json().get('new_password')
+    old_password = request.get_json().get('old_password')
     if not new_password:
         return jsonify({'error': "New password is required"}), 400
     if not old_password:
@@ -200,19 +203,17 @@ def update_password_route(email):
 @check_required_token
 def create_new_budget_route(email):
     """
-    Creates a new budget for the authenticated user and adds a top-level element with the same name.
-
+    Creates a new budget for the authenticated user.
     Requires:
         'Authorization' header with a valid token.
-        JSON body with 'budget_name'.
-
+        JSON body with 'budget_name' (the name of the new budget).
     Returns:
-        201 Created: If the budget was successfully created.
+        201 Created: If the budget was created successfully.
         400 Bad Request: If token or budget name is missing.
         401 Unauthorized: If the token is invalid.
+        409 Conflict: If the budget name already exists.
     """
-    name = request.json.get('budget_name')
-
+    name = request.get_json().get('budget_name')
     if not name:
         return jsonify({'error': "Missing budget name"}), 400
 
@@ -223,35 +224,32 @@ def create_new_budget_route(email):
 @check_required_token
 def get_budgets_route(email):
     """
-    Retrieves all budget names associated with the authenticated user.
-
+    Retrieves all budgets associated with the authenticated user.
     Requires:
         'Authorization' header with a valid token.
-
     Returns:
-        200 OK: A list of budget names.
-        400 Bad Request: If the token is missing.
+        200 OK: If the budgets were retrieved successfully.
+        400 Bad Request: If token is missing.
         401 Unauthorized: If the token is invalid.
     """
-    return jsonify({'message': "Budgets retrieved successfully", 'budgets': get_user_budgets(email)}), 200
+    budgets = get_user_budgets(email)
+    return jsonify({'message': "Budgets retrieved successfully", 'budgets': budgets}), 200
 
 @app.route('/api/delete_budget', methods=['DELETE'])
 @check_required_token
 def delete_budget_route(email):
     """
-    Deletes a specified budget and all its elements for the authenticated user.
-
+    Deletes a specified budget and all its elements.
     Requires:
         'Authorization' header with a valid token.
         JSON body with 'budget_name'.
-
     Returns:
         200 OK: If the budget was deleted successfully.
         400 Bad Request: If token or budget name is missing.
         401 Unauthorized: If the token is invalid.
+        404 Not Found: If the specified budget does not exist.
     """
-    budget_name = request.json.get('budget_name')
-
+    budget_name = request.get_json().get('budget_name')
     if not budget_name:
         return jsonify({'error': "Missing budget name"}), 400
 
@@ -262,30 +260,26 @@ def delete_budget_route(email):
 @check_required_token
 def create_budget_element_route(email):
     """
-    Creates a new budget element under a specified parent in a given budget.
-
+    Creates a new budget element under a specified parent path in a given budget.
     Requires:
         'Authorization' header with a valid token.
         JSON body with:
-            - 'budget_name': Name of the budget to add the element to.
-            - 'element_name': Name of the new element.
-            - 'amount': Assigned amount for the element.
-            - 'path': Unique path of the new element.
-            - 'parent_path': Path of the parent element (None for top-level).
-
+            - 'budget_name': Name of the budget.
+            - 'element_name': Name of the new budget element.
+            - 'amount': Amount associated with the new element.
+            - 'path': Path of the parent element.
+            - 'parent_path': Path of the parent element.
     Returns:
-        201 Created: If the element was successfully created.
-        400 Bad Request: If required fields are missing.
+        201 Created: If the budget element was created successfully.
+        400 Bad Request: If token or required fields are missing.
         401 Unauthorized: If the token is invalid.
         404 Not Found: If the specified budget does not exist.
     """
-    data = request.json
-    budget_name = data.get('budget_name')
-    element_name = data.get('element_name')
-    amount = data.get('amount')
-    path = data.get('path')
-    parent_path = data.get('parent_path')
-
+    budget_name = request.get_json().get('budget_name')
+    element_name = request.get_json().get('element_name')
+    amount = request.get_json().get('amount')
+    path = request.get_json().get('path')
+    parent_path = request.get_json().get('parent_path')
     if not budget_name or not element_name or amount is None or not path:
         return jsonify({'error': "Missing required fields"}), 400
 
@@ -293,7 +287,6 @@ def create_budget_element_route(email):
         return jsonify({'error': "Budget not found"}), 404
 
     insert_budget_element(email, budget_name, element_name, amount, path, parent_path)
-
     socketio.emit('budget_updated', {
         'budget_name': budget_name,
         'owner_email': email
@@ -305,29 +298,26 @@ def create_budget_element_route(email):
 @check_optional_token
 def get_elements_by_parent_route(requester_email):
     """
-    Retrieves visible budget elements that are direct children of the specified parent path.
-
+    Retrieves all budget elements under a specified parent path in a given budget.
     Requires:
         'Authorization' header with optional token.
         JSON body with:
             - 'budget_name': Name of the budget.
             - 'parent_path': Path of the parent element.
             - 'owner_email': Email of the budget owner.
-
     Returns:
-        200 OK: A list of visible child elements.
+        200 OK: If the elements were retrieved successfully.
         400 Bad Request: If required fields are missing.
+        401 Unauthorized: If the token is invalid.
+        404 Not Found: If the specified budget does not exist.
     """
-    data = request.json
-    budget_name = data.get('budget_name')
-    parent_path = data.get('parent_path')
-    owner_email = data.get('owner_email')
-
+    budget_name = request.get_json().get('budget_name')
+    parent_path = request.get_json().get('parent_path')
+    owner_email = request.get_json().get('owner_email')
     if not budget_name or parent_path is None or not owner_email:
         return jsonify({'error': "Missing budget name, parent path, or owner email"}), 400
 
     elements = get_budget_elements_by_path(requester_email, owner_email, budget_name, parent_path)
-
     return jsonify({'message': "Budget elements retrieved successfully", 'elements': [
         {'name': name, 'amount': amount, 'path': path, 'parent_path': parent, 'status': status}
         for name, amount, path, parent, status in elements
@@ -337,28 +327,25 @@ def get_elements_by_parent_route(requester_email):
 @check_required_token
 def delete_budget_element_route(email):
     """
-    Recursively deletes a budget element and all of its child elements.
-
+    Deletes a specified budget element and all its children
+    from a given budget.
     Requires:
         'Authorization' header with a valid token.
         JSON body with:
             - 'budget_name': Name of the budget.
-            - 'path': Path of the element to delete.
-
+            - 'path': Path of the budget element to delete.
     Returns:
-        200 OK: If the element and its children were deleted successfully.
-        400 Bad Request: If token, budget name, or path is missing.
+        200 OK: If the element was deleted successfully.
+        400 Bad Request: If token or required fields are missing.
         401 Unauthorized: If the token is invalid.
+        404 Not Found: If the specified budget or element does not exist.
     """
-    data = request.json
-    path = data.get('path')
-    budget_name = data.get('budget_name')
-
+    path = request.get_json().get('path')
+    budget_name = request.get_json().get('budget_name')
     if not path or not budget_name:
         return jsonify({'error': "Missing element path or budget name"}), 400
 
     delete_budget_element_recursive(email, budget_name, path)
-
     socketio.emit('budget_updated', {
         'budget_name': budget_name,
         'owner_email': email
@@ -371,24 +358,21 @@ def delete_budget_element_route(email):
 def update_budget_element_amount_route(email):
     """
     Updates the amount assigned to a specific budget element.
-
     Requires:
         'Authorization' header with a valid token.
         JSON body with:
             - 'budget_name': Name of the budget.
-            - 'path': Path of the element.
-            - 'new_amount': New amount to assign.
-
+            - 'path': Path of the budget element.
+            - 'new_amount': New amount to assign to the element.
     Returns:
         200 OK: If the amount was updated successfully.
-        400 Bad Request: If token or any required field is missing.
+        400 Bad Request: If token or required fields are missing.
         401 Unauthorized: If the token is invalid.
+        404 Not Found: If the specified budget or element does not exist.
     """
-    data = request.json
-    budget_name = data.get('budget_name')
-    path = data.get('path')
-    new_amount = data.get('new_amount')
-
+    budget_name = request.get_json().get('budget_name')
+    path = request.get_json().get('path')
+    new_amount = request.get_json().get('new_amount')
     if not budget_name or not path or new_amount is None:
         return jsonify({'error': "Missing budget name, element path or new amount"}), 400
 
@@ -406,23 +390,21 @@ def update_budget_element_amount_route(email):
 def get_budget_element_amount_route(requester_email):
     """
     Retrieves the amount assigned to a specific budget element.
-
     Requires:
         'Authorization' header with optional token.
         JSON body with:
             - 'budget_name': Name of the budget.
-            - 'path': Path of the element.
-            - 'owner_email': Owner of the budget.
-
+            - 'path': Path of the budget element.
+            - 'owner_email': Email of the budget owner.
     Returns:
-        200 OK: If the amount is retrieved successfully.
+        200 OK: If the amount was retrieved successfully.
         400 Bad Request: If required fields are missing.
+        401 Unauthorized: If the token is invalid.
+        404 Not Found: If the budget or element does not exist.
     """
-    data = request.json
-    budget_name = data.get('budget_name')
-    path = data.get('path')
-    owner_email = data.get('owner_email')
-
+    budget_name = request.get_json().get('budget_name')
+    path = request.get_json().get('path')
+    owner_email = request.get_json().get('owner_email')
     if not budget_name or not path or not owner_email:
         return jsonify({'error': "Missing required fields"}), 400
 
@@ -436,24 +418,20 @@ def get_budget_element_amount_route(requester_email):
 @check_required_token
 def replace_keywords_route(email):
     """
-    Replaces the keywords associated with a budget.
-
+    Replaces the keywords associated with a specific budget.
     Requires:
         'Authorization' header with a valid token.
         JSON body with:
             - 'budget_name': Name of the budget.
-            - 'keywords': List of new keywords to associate (max 10).
-
+            - 'keywords': List of new keywords to assign.
     Returns:
-        200 OK: If keywords are successfully replaced.
-        400 Bad Request: If token is missing, invalid input, or too many keywords.
+        200 OK: If the keywords were replaced successfully.
+        400 Bad Request: If token or required fields are missing.
         401 Unauthorized: If the token is invalid.
-        404 Not Found: If the budget does not exist.
+        404 Not Found: If the specified budget does not exist.
     """
-    data = request.json
-    budget_name = data.get('budget_name')
-    keywords = data.get('keywords')
-
+    budget_name = request.get_json().get('budget_name')
+    keywords = request.get_json().get('keywords')
     if not budget_name or not isinstance(keywords, list):
         return jsonify({'error': "Missing budget name or keywords"}), 400
 
@@ -467,7 +445,6 @@ def replace_keywords_route(email):
             'budget_name': budget_name,
             'owner_email': email
         }, to=f'{email}:{budget_name}')
-
         return jsonify({'message': "Keywords replaced successfully"}), 200
     except ValueError as e:
         return jsonify({'error': str(e)}), 400
@@ -476,22 +453,20 @@ def replace_keywords_route(email):
 @check_optional_token
 def get_keywords_route(requester_email):
     """
-    Retrieves the list of keywords associated with a specific budget.
-
+    Retrieves the keywords associated with a specific budget.
     Requires:
         'Authorization' header with optional token.
         JSON body with:
             - 'budget_name': Name of the budget.
-            - 'owner_email': Owner of the budget.
-
+            - 'owner_email': Email of the budget owner.
     Returns:
-        200 OK: A list of keywords for the budget.
+        200 OK: If the keywords were retrieved successfully.
         400 Bad Request: If required fields are missing.
+        401 Unauthorized: If the token is invalid.
+        404 Not Found: If the budget does not exist.
     """
-    data = request.get_json()
-    budget_name = data.get('budget_name')
-    owner_email = data.get('owner_email')
-
+    budget_name = request.get_json().get('budget_name')
+    owner_email = request.get_json().get('owner_email')
     if not budget_name or not owner_email:
         return jsonify({'error': "Missing budget name or owner email"}), 400
 
@@ -501,24 +476,20 @@ def get_keywords_route(requester_email):
 @check_required_token
 def update_budget_status_route(email):
     """
-    Updates the visibility status (public/private) of a budget.
-
+    Updates the visibility status (public/private) of a specific budget.
     Requires:
         'Authorization' header with a valid token.
         JSON body with:
             - 'budget_name': Name of the budget.
             - 'status': New status ('public' or 'private').
-
     Returns:
         200 OK: If the budget status was updated successfully.
-        400 Bad Request: If token, budget name, or status is invalid or missing.
+        400 Bad Request: If token or required fields are missing.
         401 Unauthorized: If the token is invalid.
         404 Not Found: If the specified budget does not exist.
     """
-    data = request.get_json()
-    budget_name = data.get('budget_name')
-    new_status = data.get('status')
-
+    budget_name = request.get_json().get('budget_name')
+    new_status = request.get_json().get('status')
     if not budget_name or new_status not in ['public', 'private']:
         return jsonify({'error': "Missing budget name or invalid status"}), 400
 
@@ -526,7 +497,6 @@ def update_budget_status_route(email):
         return jsonify({'error': "Budget not found"}), 404
 
     update_budget_status(email, budget_name, new_status)
-
     socketio.emit('budget_updated', {
         'budget_name': budget_name,
         'owner_email': email
@@ -539,21 +509,17 @@ def update_budget_status_route(email):
 def get_budget_status_route(email):
     """
     Retrieves the visibility status (public/private) of a specific budget.
-
     Requires:
         'Authorization' header with a valid token.
         JSON body with:
             - 'budget_name': Name of the budget.
-
     Returns:
         200 OK: The current visibility status of the budget.
         400 Bad Request: If token or budget name is missing.
         401 Unauthorized: If the token is invalid.
         404 Not Found: If the budget does not exist.
     """
-    data = request.get_json()
-    budget_name = data.get('budget_name')
-
+    budget_name = request.get_json().get('budget_name')
     if not budget_name:
         return jsonify({'error': "Missing budget name"}), 400
 
@@ -568,23 +534,19 @@ def get_budget_status_route(email):
 def get_budget_element_status_route(email):
     """
     Retrieves the visibility status (public/private) of a specific budget element.
-
     Requires:
         'Authorization' header with a valid token.
         JSON body with:
             - 'budget_name': Name of the budget.
             - 'path': Path of the budget element.
-
     Returns:
         200 OK: The current visibility status of the budget element.
         400 Bad Request: If token, budget name, or path is missing.
         401 Unauthorized: If the token is invalid.
-        404 Not Found: If the budget element does not exist.
+        404 Not Found: If the budget or element does not exist.
     """
-    data = request.get_json()
-    budget_name = data.get('budget_name')
-    path = data.get('path')
-
+    budget_name = request.get_json().get('budget_name')
+    path = request.get_json().get('path')
     if not budget_name or not path:
         return jsonify({'error': "Missing budget name or element path"}), 400
 
@@ -599,28 +561,21 @@ def get_budget_element_status_route(email):
 def update_budget_element_status_route(email):
     """
     Updates the visibility status (public/private) of a specific budget element.
-
-    Enforces hierarchical visibility rules:
-    - An element cannot be set to 'public' unless all its parent elements and the budget itself are also 'public'.
-    - When setting an element to 'private', all its descendants are also set to 'private'.
-
     Requires:
         'Authorization' header with a valid token.
         JSON body with:
             - 'budget_name': Name of the budget.
             - 'path': Path of the budget element.
             - 'status': New status ('public' or 'private').
-
     Returns:
-        200 OK: If the status was updated successfully.
-        400 Bad Request: If required fields are missing, invalid, or visibility rules are violated.
+        200 OK: If the budget element status was updated successfully.
+        400 Bad Request: If token, budget name, path, or status is invalid or missing.
         401 Unauthorized: If the token is invalid.
+        404 Not Found: If the specified budget or element does not exist.
     """
-    data = request.get_json()
-    budget_name = data.get('budget_name')
-    path = data.get('path')
-    new_status = data.get('status')
-
+    budget_name = request.get_json().get('budget_name')
+    path = request.get_json().get('path')
+    new_status = request.get_json().get('status')
     if not budget_name or not path or new_status not in ['public', 'private']:
         return jsonify({'error': "Missing budget name, path or invalid status"}), 400
 
@@ -651,7 +606,6 @@ def update_budget_element_status_route(email):
 
     if new_status == 'private':
         set_all_children_private(email, budget_name, path)
-
     return jsonify({'message': f"Status updated to {new_status} successfully"}), 200
 
 @app.route('/api/add_income_source', methods=['POST'])
@@ -659,60 +613,53 @@ def update_budget_element_status_route(email):
 def add_income_source_route(email):
     """
     Adds a new income source to a specific budget element.
-
     Requires:
         'Authorization' header with a valid token.
         JSON body with:
             - 'budget_name': Name of the budget.
             - 'path': Path of the budget element.
             - 'source_name': Name of the income source.
-            - 'amount': Amount of income.
-
+            - 'amount': Amount associated with the income source.
     Returns:
         201 Created: If the income source was added successfully.
-        400 Bad Request: If any required field or token is missing.
+        400 Bad Request: If token or required fields are missing.
         401 Unauthorized: If the token is invalid.
+        404 Not Found: If the budget or element does not exist.
     """
-    data = request.json
-    budget_name = data.get('budget_name')
-    path = data.get('path')
-    source_name = data.get('source_name')
-    amount = data.get('amount')
-
+    budget_name = request.get_json().get('budget_name')
+    path = request.get_json().get('path')
+    source_name = request.get_json().get('source_name')
+    amount = request.get_json().get('amount')
     if not budget_name or not path or not source_name or amount is None:
         return jsonify({'error': "Missing required fields"}), 400
-
+    
     add_income_source(email, budget_name, path, source_name, amount)
-
     socketio.emit('budget_updated', {
         'budget_name': budget_name,
         'owner_email': email
     }, to=f'{email}:{budget_name}')
-
     return jsonify({'message': "Income source added successfully"}), 201
 
 @app.route('/api/get_income_sources', methods=['POST'])
 @check_optional_token
 def get_income_sources_route(requester_email):
     """
-    Retrieves all income sources for a given budget element.
-
+    Retrieves all income sources for a specific budget element.
     Requires:
         'Authorization' header with optional token.
         JSON body with:
             - 'budget_name': Name of the budget.
             - 'path': Path of the budget element.
-            - 'owner_email': Owner of the budget.
-
+            - 'owner_email': Email of the budget owner.
     Returns:
-        200 OK: A list of income sources with their names and amounts.
+        200 OK: If the income sources were retrieved successfully.
         400 Bad Request: If required fields are missing.
+        401 Unauthorized: If the token is invalid.
+        404 Not Found: If the budget or element does not exist.
     """
-    data = request.json
-    budget_name = data.get('budget_name')
-    path = data.get('path')
-    owner_email = data.get('owner_email')
-
+    budget_name = request.get_json().get('budget_name')
+    path = request.get_json().get('path')
+    owner_email = request.get_json().get('owner_email')
     if not budget_name or not path or not owner_email:
         return jsonify({'error': "Missing required fields"}), 400
 
@@ -723,53 +670,44 @@ def get_income_sources_route(requester_email):
 @check_required_token
 def delete_income_source_route(email):
     """
-    Deletes an income source from a specific budget element.
-
+    Deletes a specific income source from a budget element.
     Requires:
         'Authorization' header with a valid token.
         JSON body with:
             - 'budget_name': Name of the budget.
             - 'path': Path of the budget element.
             - 'source_name': Name of the income source to delete.
-
     Returns:
         200 OK: If the income source was deleted successfully.
-        400 Bad Request: If any required field or token is missing.
+        400 Bad Request: If token or required fields are missing.
         401 Unauthorized: If the token is invalid.
+        404 Not Found: If the budget or income source does not exist.
     """
-    data = request.json
-    budget_name = data.get('budget_name')
-    path = data.get('path')
-    source_name = data.get('source_name')
-
+    budget_name = request.get_json().get('budget_name')
+    path = request.get_json().get('path')
+    source_name = request.get_json().get('source_name')
     if not budget_name or not path or not source_name:
         return jsonify({'error': "Missing required fields"}), 400
 
     delete_income_source(email, budget_name, path, source_name)
-
     socketio.emit('budget_updated', {
         'budget_name': budget_name,
         'owner_email': email
     }, to=f'{email}:{budget_name}')
-
     return jsonify({'message': "Income source deleted successfully"}), 200
 
 @app.route('/api/search_budgets', methods=['POST'])
 def search_budgets_route():
     """
-    Searches for public budgets that contain any of the provided keywords.
-
+    Searches for public budgets based on a list of keywords.
     Requires:
         JSON body with:
-            - 'keywords': List of search keywords.
-
+            - 'keywords': List of keywords to search for.
     Returns:
-        200 OK: A list of matching public budget names.
-        400 Bad Request: If keywords are missing or invalid.
+        200 OK: If the search was successful, returns a list of matching budgets.
+        400 Bad Request: If required fields are missing or invalid.
     """
-    data = request.get_json()
-    keywords = data.get('keywords')
-
+    keywords = request.get_json().get('keywords')
     if not keywords or not isinstance(keywords, list):
         return jsonify({'error': "Invalid or missing keywords"}), 400
 
@@ -779,14 +717,13 @@ def search_budgets_route():
 @app.route('/api/public_budget_owner')
 def public_budget_owner():
     """
-    Returns the owner's email of a public budget.
-
-    Query Parameters:
-        - budget_name: The name of the budget to check.
-
+    Retrieves the email of the owner of a public budget.
+    Requires:
+        Query parameters:
+            - 'budget_name': Name of the budget.
     Returns:
         200 OK: If the budget exists and is public, returns the owner's email.
-        400 Bad Request: If the budget name is missing.
+        400 Bad Request: If required fields are missing.
         404 Not Found: If the budget is not found or not public.
     """
     budget_name = request.args.get('budget_name')
@@ -802,28 +739,18 @@ def public_budget_owner():
 @app.route('/api/get_public_budget_data', methods=['POST'])
 def get_public_budget_data_route():
     """
-    Retrieves public data for a given budget and path including:
-    - amount
-    - keywords
-    - child elements
-    - income sources
-
-    This route does not require authentication and only returns data if the budget and relevant element are public.
-
-    Request JSON:
-        - budget_name: Name of the budget
-        - path: Full path of the budget element
-
+    Retrieves data for a public budget, including its elements and income sources.
+    Requires:
+        JSON body with:
+            - 'budget_name': Name of the budget.
+            - 'path': Path of the budget element.
     Returns:
-        200 OK with all public budget data if accessible.
-        400 Bad Request if inputs are missing.
-        403 Forbidden if budget or element is private.
-        404 Not Found if data is not found.
+        200 OK: If the budget exists and is public, returns the budget data.
+        400 Bad Request: If required fields are missing.
+        403 Forbidden: If the budget is not public or the user does not have access.
     """
-    data = request.get_json()
-    budget_name = data.get('budget_name')
-    path = data.get('path')
-
+    budget_name = request.get_json().get('budget_name')
+    path = request.get_json().get('path')
     if not budget_name or not path:
         return jsonify({'error': "Missing budget name or path"}), 400
 
@@ -838,7 +765,6 @@ def get_public_budget_data_route():
     keywords = get_keywords("anonymous", owner_email, budget_name)
     elements = get_all_budget_elements_for_public_display(owner_email, budget_name, path)
     income_sources = get_income_sources("anonymous", owner_email, budget_name, path)
-
     return jsonify({
         'amount': amount,
         'keywords': keywords,
@@ -852,24 +778,18 @@ def get_public_budget_data_route():
 @app.route('/api/public_budget_owner_username', methods=['POST'])
 def public_budget_owner_username():
     """
-    Endpoint to retrieve the owner's email and username of a public budget.
-
-    Expects a JSON payload with the following fields:
-        - 'budget_name' (str): The name of the public budget.
-        - 'owner_email' (str): The email address of the owner of the budget.
-
+    Returns the username of the owner of a public budget.
+    Requires:
+        JSON body with:
+            - 'budget_name': Name of the budget.
+            - 'owner_email': Email of the budget owner.
     Returns:
-        - 200 OK with JSON containing:
-            {
-              'email': owner_email,
-              'username': owner's username
-            }
-        - 400 Bad Request if 'budget_name' or 'owner_email' is missing in the request.
-        - 404 Not Found if the budget does not exist or is not public.
+        200 OK: If the budget exists and is public, returns the owner's username.
+        400 Bad Request: If required fields are missing.
+        404 Not Found: If the budget is not found or not public.
     """
-    data = request.get_json()
-    budget_name = data.get('budget_name')
-    owner_email = data.get('owner_email')
+    budget_name = request.get_json().get('budget_name')
+    owner_email = request.get_json().get('owner_email')
 
     if not budget_name or not owner_email:
         return jsonify({'error': 'Missing budget name or owner email'}), 400
@@ -884,21 +804,18 @@ def public_budget_owner_username():
 @check_required_token
 def update_last_updated_route(email):
     """
-    Updates the last updated timestamp for a specific budget to the current UTC time.
-
+    Updates the last modified timestamp for a specific budget.
     Requires:
         'Authorization' header with a valid token.
         JSON body with:
             - 'budget_name': Name of the budget.
-
     Returns:
-        200 OK: If the timestamp was updated.
+        200 OK: If the last modified timestamp was updated successfully.
         400 Bad Request: If token or budget name is missing.
         401 Unauthorized: If the token is invalid.
         403 Forbidden: If the user does not own the budget.
     """
-    data = request.get_json()
-    budget_name = data.get('budget_name')
+    budget_name = request.get_json().get('budget_name')
     if not budget_name:
         return jsonify({'error': "Missing budget name"}), 400
 
@@ -913,29 +830,25 @@ def update_last_updated_route(email):
 def get_last_updated_route(requester_email):
     """
     Retrieves the last updated timestamp for a specific budget.
-
     Requires:
+        'Authorization' header with optional token.
         Query parameters:
             - 'budget_name': Name of the budget.
             - 'owner_email': Email of the budget owner.
-        Optional:
-            - 'Authorization' header: Used to verify if requester is the owner.
-
     Returns:
-        200 OK: The last updated timestamp.
+        200 OK: If the budget exists and is public, returns the last updated timestamp.
         400 Bad Request: If required parameters are missing.
-        401/403/404 with appropriate errors.
+        403 Forbidden: If the budget is private and the user is not the owner.
+        404 Not Found: If the budget does not exist.
     """
     budget_name = request.args.get('budget_name')
     owner_email = request.args.get('owner_email')
-
     if not budget_name or not owner_email:
         return jsonify({'error': "Missing budget name or owner email"}), 400
 
     success, message, timestamp = get_budget_last_updated(
         requester_email, owner_email, budget_name
     )
-
     if not success:
         status_code = 404 if message == "Budget not found" else 403
         return jsonify({'error': message}), status_code
@@ -945,17 +858,28 @@ def get_last_updated_route(requester_email):
 @app.route('/api/add_review', methods=['POST'])
 @check_required_token
 def add_review_route(reviewer_email):
-    data = request.get_json()
-    budget_name = data.get('budget_name')
-    owner_email = data.get('owner_email')
-    rating = data.get('rating')
-    text = data.get('text')
-
+    """
+    Adds a review for a specific budget.
+    Requires:
+        'Authorization' header with a valid token.
+        JSON body with:
+            - 'budget_name': Name of the budget.
+            - 'owner_email': Email of the budget owner.
+            - 'rating': Rating given by the reviewer (1-5).
+            - 'text': Review text.
+    Returns:
+        201 Created: If the review was added successfully.
+        400 Bad Request: If token or required fields are missing.
+        401 Unauthorized: If the token is invalid.
+    """
+    budget_name = request.get_json().get('budget_name')
+    owner_email = request.get_json().get('owner_email')
+    rating = request.get_json().get('rating')
+    text = request.get_json().get('text')
     if not budget_name or not owner_email or rating is None or text is None:
         return jsonify({'error': "Missing required fields"}), 400
 
     add_budget_review(owner_email, budget_name, reviewer_email, rating, text)
-
     socketio.emit('review_updated', {
         'budget_name': budget_name,
         'owner_email': owner_email
@@ -965,10 +889,21 @@ def add_review_route(reviewer_email):
 @app.route('/api/delete_review', methods=['DELETE'])
 @check_required_token
 def delete_review_route(reviewer_email):
-    data = request.get_json()
-    budget_name = data.get('budget_name')
-    owner_email = data.get('owner_email')
-
+    """
+    Deletes a review for a specific budget.
+    Requires:
+        'Authorization' header with a valid token.
+        JSON body with:
+            - 'budget_name': Name of the budget.
+            - 'owner_email': Email of the budget owner.
+    Returns:
+        200 OK: If the review was deleted successfully.
+        400 Bad Request: If token or required fields are missing.
+        401 Unauthorized: If the token is invalid.
+        403 Forbidden: If the user is not authorized to delete this review.
+    """
+    budget_name = request.get_json().get('budget_name')
+    owner_email = request.get_json().get('owner_email')
     if not budget_name or not owner_email:
         return jsonify({'error': "Missing required fields"}), 400
 
@@ -979,14 +914,24 @@ def delete_review_route(reviewer_email):
             'owner_email': owner_email
         }, to=f'{owner_email}:{budget_name}')
         return jsonify({'message': "Review deleted successfully"}), 200
-    else:
-        return jsonify({'error': "You are not authorized to delete this review"}), 403
+
+    return jsonify({'error': "You are not authorized to delete this review"}), 403
 
 @app.route('/api/get_reviews', methods=['GET'])
 def get_reviews_route():
+    """
+    Retrieves all reviews for a specific budget.
+    Requires:
+        Query parameters:
+            - 'budget_name': Name of the budget.
+            - 'owner_email': Email of the budget owner.
+    Returns:
+        200 OK: A list of reviews.
+        400 Bad Request: If required parameters are missing.
+        404 Not Found: If the budget does not exist or is not public.
+    """
     budget_name = request.args.get('budget_name')
     owner_email = request.args.get('owner_email')
-
     if not budget_name or not owner_email:
         return jsonify({'error': "Missing budget name or owner email"}), 400
 
@@ -996,25 +941,48 @@ def get_reviews_route():
 @app.route('/api/get_review', methods=['GET'])
 @check_required_token
 def get_review_route(reviewer_email):
+    """
+    Retrieves a specific review for a budget.
+    Requires:
+        'Authorization' header with a valid token.
+        Query parameters:
+            - 'budget_name': Name of the budget.
+            - 'owner_email': Email of the budget owner.
+    Returns:
+        200 OK: The review details.
+        400 Bad Request: If token or parameters are missing.
+        401 Unauthorized: If the token is invalid.
+        404 Not Found: If the review does not exist.
+    """
     budget_name = request.args.get('budget_name')
     owner_email = request.args.get('owner_email')
-
     if not budget_name or not owner_email:
         return jsonify({'error': "Missing budget name or owner email"}), 400
 
     review = get_specific_budget_review(owner_email, budget_name, reviewer_email)
     if review:
         return jsonify({'message': "Review retrieved successfully", 'review': review}), 200
-    else:
-        return jsonify({'error': "Review not found"}), 404
+
+    return jsonify({'error': "Review not found"}), 404
 
 @app.route('/api/save_budget', methods=['POST'])
 @check_required_token
 def save_budget_route(email):
-    data = request.get_json()
-    budget_name = data.get('budget_name')
-    owner_email = data.get('owner_email')
-
+    """
+    Saves a public budget snapshot for the authenticated user.
+    Requires:
+        'Authorization' header with a valid token.
+        JSON body with:
+            - 'budget_name': Name of the budget to save.
+            - 'owner_email': Email of the budget owner.
+    Returns:
+        201 Created: If the budget snapshot was saved successfully.
+        400 Bad Request: If token or budget info is missing.
+        401 Unauthorized: If the token is invalid.
+        404 Not Found: If the budget does not exist or is not public.
+    """
+    budget_name = request.get_json().get('budget_name')
+    owner_email = request.get_json().get('owner_email')
     if not budget_name or not owner_email:
         return jsonify({'error': "Missing token or budget info"}), 400
 
@@ -1030,21 +998,40 @@ def save_budget_route(email):
 @app.route('/api/get_saved_budgets', methods=['GET'])
 @check_required_token
 def get_saved_budgets_route(email):
+    """
+    Retrieves all saved budget snapshots for the authenticated user.
+    Requires:
+        'Authorization' header with a valid token.
+    Returns:
+        200 OK: A list of saved budgets.
+        400 Bad Request: If the token is missing.
+        401 Unauthorized: If the token is invalid.
+    """
     saved = get_all_saved_budgets_for_user(email)
-
     return jsonify({'saved_budgets': saved}), 200
 
 @app.route('/api/get_saved_budget', methods=['GET'])
 @check_required_token
 def get_saved_budget_route(email):
+    """
+    Retrieves a specific saved budget snapshot for the authenticated user.
+    Requires:
+        'Authorization' header with a valid token.
+        Query parameters:
+            - 'original_owner_email': Email of the original budget owner.
+            - 'original_budget_name': Name of the original budget.
+    Returns:
+        200 OK: The saved budget snapshot.
+        400 Bad Request: If token or parameters are missing.
+        401 Unauthorized: If the token is invalid.
+        404 Not Found: If the saved budget does not exist.
+    """
     original_owner_email = request.args.get('original_owner_email')
     original_budget_name = request.args.get('original_budget_name')
-
     if not original_owner_email or not original_budget_name:
         return jsonify({'error': "Missing token or parameters"}), 400
 
     snapshot = get_specific_saved_budget(email, original_owner_email, original_budget_name)
-
     if snapshot is None:
         return jsonify({'error': "Saved budget not found"}), 404
 
@@ -1053,9 +1040,21 @@ def get_saved_budget_route(email):
 @app.route('/api/delete_saved_budget', methods=['DELETE'])
 @check_required_token
 def delete_saved_budget_route(email):
-    data = request.get_json()
-    original_owner_email = data.get('original_owner_email')
-    original_budget_name = data.get('original_budget_name')
+    """
+    Deletes a saved budget snapshot for the authenticated user.
+    Requires:
+        'Authorization' header with a valid token.
+        JSON body with:
+            - 'original_owner_email': Email of the original budget owner.
+            - 'original_budget_name': Name of the original budget.
+    Returns:
+        200 OK: If the saved budget was deleted successfully.
+        400 Bad Request: If token or budget info is missing.
+        401 Unauthorized: If the token is invalid.
+        404 Not Found: If the saved budget does not exist.
+    """
+    original_owner_email = request.get_json().get('original_owner_email')
+    original_budget_name = request.get_json().get('original_budget_name')
 
     if not original_owner_email or not original_budget_name:
         return jsonify({'error': "Missing token or budget info"}), 400
@@ -1069,11 +1068,10 @@ def delete_saved_budget_route(email):
 @socketio.on('join_budget')
 def handle_join_budget(data):
     """
-    Allows a client to join a Socket.IO room specific to a budget.
-
-    Expected data:
+    Handles the socket event to join a specific budget room.
+    Expects:
         - 'budget_name': Name of the budget.
-        - 'owner_email': Email of the owner.
+        - 'owner_email': Email of the budget owner.
     """
     budget_name = data.get('budget_name')
     owner_email = data.get('owner_email')
