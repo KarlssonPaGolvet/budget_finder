@@ -5,8 +5,11 @@ import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import Navbar from '@/components/Navbar';
 import NavbarSignedIn from '@/components/NavbarSignedIn';
-import { searchBudgetsByKeywords } from '@/utils/api';
 
+// Home component serves as the main page for the website
+// It displays a logo, a search bar, and a description of the website
+// On the home page, it is possible to search for budgets by keywords
+// and navigate to the search results page
 export default function Home() {
   const router = useRouter();
 
@@ -14,20 +17,16 @@ export default function Home() {
   const [isSignedIn, setIsSignedIn] = useState(false);
   // State for the search input value
   const [input, setInput] = useState('');
-  // State to hold any search results (currently unused, but prepared)
-  const [searchResults, setSearchResults] = useState<string[]>([]);
-  // State to hold any error messages related to searching
-  const [error, setError] = useState<string | null>(null);
 
-  // On component mount, check if token is in sessionStorage to determine sign-in status
+  // When page is opened, check if a user is signed in or not
   useEffect(() => {
     const token = sessionStorage.getItem('token');
     setIsSignedIn(!!token);
   }, []);
 
-  // Handler for search form submission
+  // Handler for searching budgets
   const handleSearch = (e: React.FormEvent) => {
-    e.preventDefault();
+    e.preventDefault(); // Prevent reloading of the page
     const trimmed = input.trim(); // Trim whitespace from input
     if (trimmed) {
       // Navigate to the search results page with the query as a URL parameter
@@ -37,12 +36,12 @@ export default function Home() {
 
   return (
     <main className="min-h-screen bg-gray-50 flex flex-col">
-      {/* Show different navbars based on sign-in status */}
+      {/* Show different navigation bars based on whether user is signed in or not */}
       {isSignedIn ? <NavbarSignedIn /> : <Navbar />}
 
-      {/* Main hero section */}
+      {/* Main section */}
       <section className="flex-1 flex flex-col justify-center items-center text-center px-6">
-        {/* Logo image */}
+        {/* Logo image (AI generated logo) */}
         <Image
           src="/logo.png"
           alt="Budget Finder Logo"
@@ -64,8 +63,8 @@ export default function Home() {
 
         {/* Search bar */}
         <div className="w-full max-w-md mb-4">
-          <form className="flex" onSubmit={handleSearch}>
-            {/* Text input for keywords */}
+          <form className="flex" onSubmit={handleSearch}> 
+            {/* Text input for keywords for use in search */}
             <input
               type="text"
               placeholder="Enter keywords to find a budget"
@@ -82,23 +81,6 @@ export default function Home() {
             </button>
           </form>
         </div>
-
-        {/* Display error message if any */}
-        {error && <p className="text-red-500 mt-2">{error}</p>}
-
-        {/* Display search results if any (currently unused, but ready for future use) */}
-        {searchResults.length > 0 && (
-          <div className="mt-6 w-full max-w-md text-left">
-            <h3 className="text-lg font-semibold text-gray-700 mb-2">Matching Budgets:</h3>
-            <ul className="space-y-2">
-              {searchResults.map((budget, index) => (
-                <li key={index} className="p-3 bg-white shadow rounded">
-                  {budget}
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
       </section>
     </main>
   );

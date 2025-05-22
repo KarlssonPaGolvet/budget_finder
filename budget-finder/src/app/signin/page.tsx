@@ -1,67 +1,81 @@
-"use client"; // Enables usage of client-side features like useState, useRouter, and sessionStorage
+"use client"; // Enables usage of client-side features
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { signIn } from '@/utils/api';
 import { useRouter } from 'next/navigation';
 import Navbar from '@/components/Navbar';
 
-// SignInPage handles user authentication and redirects to the profile page on success
+// SignInPage component for user authentication
+// It includes a form for email and password input, error handling, and success messages
 export default function SignInPage() {
-  // Form input states
+  // State variables for email and password input
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
 
-  // Feedback message states
+  // State variables for error and success messages
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
 
+  // Router for client-side navigation
   const router = useRouter();
 
-  // State to ensure the component only renders on the client
+  // State variable to track if the component is client-rendered
   const [isClient, setIsClient] = useState(false);
 
-  // Submit handler for the login form
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  // Effect to set the isClient state to true after the component mounts
+  // It also checks if the user is already signed in and redirects accordingly
+  useEffect(() => {
+    setIsClient(true);
 
-    setError('');
-    setSuccess('');
+    // Check if the user is already signed in, if so redirect to profile page
+    const token = sessionStorage.getItem('token'); 
+    if (token) {
+      router.push('/profile');
+    }
+  }, []);
+
+  // Check if the component is client-rendered
+  // If not, return null to avoid rendering on the server
+  if (!isClient) {
+    return null;
+  }
+
+  // Handler for sign-in form submission
+  const handleSignin = async (e: React.FormEvent) => {
+    e.preventDefault(); // Prevent reloading of the page
+
+    setError(''); // Clear previous error message
+    setSuccess(''); // Clear previous success message
 
     try {
-      // Attempt login via API utility
+      // Call the signIn function from the API utility
       const result = await signIn({ email, password });
-      console.log(result.message);
+      console.log(result.message); // Log the result message
 
-      // Show success message and store token in sessionStorage
-      setSuccess(result.message);
+      // Set success message and store token in session storage
+      setSuccess(result.message); 
       setError('');
       sessionStorage.setItem('token', result.data);
 
-      // Redirect to profile after successful login
+      // Redirect to the profile page after successful sign-in
       router.push('/profile');
     } catch (err: any) {
+      // Handle error during sign-in
+      // Log the error message and set error state
       console.error('Sign-in failed:', err);
       setError(err.message);
       setSuccess('');
     }
   };
 
-  // Mark component as client-rendered after mount
-  React.useEffect(() => {
-    setIsClient(true);
-  }, []);
-
-  // Prevent hydration mismatch by rendering nothing until client-side
-  if (!isClient) {
-    return null;
-  }
-
   return (
+    // Main container for the sign-in page
+    // It includes a navigation bar and a centered sign-in form
     <main className="min-h-screen flex flex-col bg-gray-50">
-      {/* Top navigation bar */}
+      {/* Navigation bar */}
       <Navbar />
 
-      {/* Centered sign-in form section */}
+      {/* Centered sign-in form */}
       <section className="flex-1 flex flex-col items-center justify-center px-4">
         {/* Page heading with shadow styling */}
         <h1
@@ -74,10 +88,10 @@ export default function SignInPage() {
           Sign in to Your Account
         </h1>
 
-        {/* Login form */}
+        {/* Sign-in form */}
         <form
           className="w-full max-w-sm bg-white p-8 rounded-lg shadow-md"
-          onSubmit={submit}
+          onSubmit={handleSignin} // Handle form submission
         >
           {/* Email Field */}
           <div className="mb-2">
@@ -88,7 +102,7 @@ export default function SignInPage() {
               id="email"
               type="email"
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={(e) => setEmail(e.target.value)} // Update email state on change
               className="w-full px-4 py-2 border border-gray-300 text-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-yellow-400"
               placeholder="you@example.com"
               required
@@ -104,7 +118,7 @@ export default function SignInPage() {
               id="password"
               type="password"
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              onChange={(e) => setPassword(e.target.value)} // Update password state on change
               className="w-full px-4 py-2 border border-gray-300 text-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-yellow-400"
               placeholder="••••••••"
               required

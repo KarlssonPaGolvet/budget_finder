@@ -1,26 +1,40 @@
-"use client"; // Enables client-side features like useState and form handling
+'use client'; // Enables client-side features
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Navbar from '@/components/Navbar';
 import { createUser } from '@/utils/api';
+import { useRouter } from 'next/navigation';
 
-// SignUpPage handles user registration with client-side validation and backend interaction
+// SignUpPage component for user registration
+// It includes a form for email, username, and password input, error handling, and success messages
 export default function SignUpPage() {
-  // Form input states
+  // State variables for user input
   const [email, setEmail] = useState('');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [repeatPassword, setRepeatPassword] = useState('');
 
-  // Feedback message states
+  // State variables for error and success messages
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
 
-  // Handles form submission
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  // Router for client-side navigation
+  const router = useRouter();
 
-    // Client-side validation
+  // Effect to check if the user is already signed in and redirect accordingly
+  useEffect(() => {
+      // Check if the user is already signed in, if so redirect to profile page
+      const token = sessionStorage.getItem('token'); 
+      if (token) {
+        router.push('/profile');
+      }
+    }, []);
+
+  // Handler for sign-up form submission
+  const handleSignUp = async (e: React.FormEvent) => {
+    e.preventDefault(); // Prevent reloading of the page
+
+    // Check is password folloes requirements
     if (password !== repeatPassword) {
       setError('Passwords must be identical');
       setSuccess('');
@@ -30,28 +44,29 @@ export default function SignUpPage() {
       setSuccess('');
       return;
     }
-
-    setError('');
+    setError(''); // Clear previous error message
 
     try {
-      // Send user data to backend
+      // Call the createUser function from the API utility
       const result = await createUser({ email, username, password });
-      console.log(result.message);
-      setSuccess(result.message);
-      setError('');
-    } catch (err: any) {
-      console.error('Signup failed:', err);
-      setError(err.message);
-      setSuccess('');
+      console.log(result.message); // Log the result message
+      setSuccess(result.message); // Set success message
+      setError(''); // Clear previous error message
+    } catch (err: any) { 
+      console.error('Signup failed:', err); // Log the error message
+      setError(err.message); // Set error message 
+      setSuccess(''); // Clear previous success message
     }
   };
 
   return (
+    // Main container for the sign-up page
+    // It includes a navigation bar and a centered sign-up form
     <main className="min-h-screen flex flex-col bg-gray-50">
-      {/* Global navigation bar */}
+      {/* Navigation bar */}
       <Navbar />
 
-      {/* Centered sign-up form section */}
+      {/* Centered sign-up form */}
       <section className="flex-1 flex flex-col items-center justify-center px-4">
         {/* Page title with shadow styling */}
         <h1
@@ -64,8 +79,11 @@ export default function SignUpPage() {
           Create an Account
         </h1>
 
-        {/* Sign-up form with styled inputs and validation */}
-        <form className="w-full max-w-sm bg-white p-8 rounded-lg shadow-md" onSubmit={submit}>
+        {/* Sign-up form */}
+        <form 
+          className="w-full max-w-sm bg-white p-8 rounded-lg shadow-md" 
+          onSubmit={handleSignUp} // Handle form submission
+        >
           {/* Email Field */}
           <div className="mb-2">
             <label htmlFor="email" className="block text-gray-700 font-medium mb-2">Email</label>
@@ -73,7 +91,7 @@ export default function SignUpPage() {
               id="email"
               type="email"
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={(e) => setEmail(e.target.value)} // Update email state on change
               className="w-full px-4 py-2 border border-gray-300 text-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-yellow-400"
               placeholder="you@example.com"
               required
@@ -87,7 +105,7 @@ export default function SignUpPage() {
               id="username"
               type="text"
               value={username}
-              onChange={(e) => setUsername(e.target.value)}
+              onChange={(e) => setUsername(e.target.value)} // Update username state on change
               className="w-full px-4 py-2 border border-gray-300 text-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-yellow-400"
               placeholder="Name"
               required
@@ -101,7 +119,7 @@ export default function SignUpPage() {
               id="password"
               type="password"
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              onChange={(e) => setPassword(e.target.value)} // Update password state on change
               className="w-full px-4 py-2 border border-gray-300 text-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-yellow-400"
               placeholder="••••••••"
               required
@@ -115,19 +133,19 @@ export default function SignUpPage() {
               id="repeat_password"
               type="password"
               value={repeatPassword}
-              onChange={(e) => setRepeatPassword(e.target.value)}
+              onChange={(e) => setRepeatPassword(e.target.value)} // Update repeat password state on change
               className="w-full px-4 py-2 border border-gray-300 text-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-yellow-400"
               placeholder="••••••••"
               required
             />
           </div>
 
-          {/* Error message (if any) */}
+          {/* Error message */}
           {error && (
             <div className="mb-4 text-red-600 font-medium text-sm">{error}</div>
           )}
 
-          {/* Success message (if any) */}
+          {/* Success message */}
           {success && (
             <div className="mb-4 text-green-600 font-medium text-sm">{success}</div>
           )}

@@ -1,6 +1,6 @@
-import { io } from 'socket.io-client';
+import { io } from 'socket.io-client'; 
 
-const URL = process.env.NEXT_PUBLIC_SOCKET_URL || 'http://localhost:5000'; // Update to match your backend
+const URL = process.env.NEXT_PUBLIC_SOCKET_URL || 'http://localhost:5000'; // Default to localhost if not set
 export const socket = io(URL, {
-  autoConnect: false,
+  autoConnect: false, 
 });

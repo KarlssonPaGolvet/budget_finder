@@ -3,13 +3,14 @@
 import React from 'react';
 import Link from 'next/link';
 
-// Navbar component displays a fixed header with a title and navigation links
+// Navbar component displays a header with navigation links for unauthenticated users
+// It includes a title and links to Home, Sign in, and Sign up pages
 export default function Navbar() {
   return (
-    // Main header container with padding, spacing, white background, and drop shadow
+    // Header container with padding, layout, background, and shadow styling
     <header className="w-full px-6 py-4 flex justify-between items-center bg-white shadow-md">
       
-      {/* App title styled with yellow text and bold black drop shadow for contrast */}
+      {/* Website title styled with yellow text and bold black drop shadow for contrast */}
       <h1
         className="text-2xl font-bold text-yellow-400"
         style={{
@@ -20,11 +21,11 @@ export default function Navbar() {
         Budget Finder
       </h1>
 
-      {/* Navigation menu with spacing between links and hover effect */}
+      {/* Navigation menu */}
       <nav className="space-x-4">
-        <Link href="/" className="text-gray-700 hover:text-yellow-400">Home</Link>
-        <Link href="/signin" className="text-gray-700 hover:text-yellow-400">Sign in</Link>
-        <Link href="/signup" className="text-gray-700 hover:text-yellow-400">Sign up</Link>
+        <Link href="/" className="text-gray-700 hover:text-yellow-400">Home</Link> {/* Link to the home page */}
+        <Link href="/signin" className="text-gray-700 hover:text-yellow-400">Sign in</Link> {/* Link to the sign-in page */}
+        <Link href="/signup" className="text-gray-700 hover:text-yellow-400">Sign up</Link> {/* Link to the sign-up page */}
       </nav>
     </header>
   );
