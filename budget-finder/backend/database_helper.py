@@ -9,39 +9,49 @@ DATABASE = 'database.db'
 
 def init_db():
     """
-    Initializes the SQLite database by executing the SQL schema from 'schema.sql'.
-    This creates the necessary tables if they do not already exist.
+    Initializes the database by creating tables if they do not exist.
     """
     with sqlite3.connect(DATABASE) as db:
         with open('schema.sql', 'r') as f:
             db.executescript(f.read())
 
 def hash_password(password: str) -> str:
+    """
+    Hashes a password using bcrypt.
+    Args:
+        password (str): The password to hash.
+    Returns:
+        str: The hashed password.
+    """
     hashed = bcrypt.hashpw(password.encode('utf-8'), bcrypt.gensalt())
     return hashed.decode('utf-8')
 
 def check_password(password: str, hashed_password: str) -> bool:
+    """
+    Checks if the provided password matches the hashed password.
+    Args:
+        password (str): The plain-text password to check.
+        hashed_password (str): The hashed password to compare against.
+    Returns:
+        bool: True if the password matches, False otherwise.
+    """
     return bcrypt.checkpw(password.encode('utf-8'), hashed_password.encode('utf-8'))
 
 def generate_token(length=36):
     """
-    Generates a random alphanumeric token of the specified length.
-
+    Generates a random alphanumeric token of specified length.
     Args:
-        length (int): Length of the token. Default is 36.
-
+        length (int): The length of the token to generate.
     Returns:
-        str: A random string of letters and digits.
+        str: The generated token.
     """
     return ''.join(random.choices(string.ascii_letters + string.digits, k=length))
 
 def get_user_by_email(email):
     """
     Retrieves a user record from the 'users' table based on the provided email.
-
     Args:
         email (str): The user's email address.
-
     Returns:
         tuple or None: A tuple containing the user's row data, or None if not found.
     """
@@ -53,10 +63,8 @@ def get_user_by_email(email):
 def get_user_by_username(username):
     """
     Retrieves a user record from the 'users' table based on the provided username.
-
     Args:
-        username (str): The user's chosen username.
-
+        username (str): The user's username.
     Returns:
         tuple or None: A tuple containing the user's row data, or None if not found.
     """
@@ -67,13 +75,11 @@ def get_user_by_username(username):
 
 def insert_user(email, username, password):
     """
-    Inserts a new user into the 'users' table with the provided email, username, and password.
-
+    Inserts a new user into the 'users' table.
     Args:
         email (str): The user's email address.
-        username (str): The user's chosen username.
-        password (str): The user's password (should already be hashed if applicable).
-
+        username (str): The user's username.
+        password (str): The user's password.
     Returns:
         None
     """
@@ -86,12 +92,10 @@ def insert_user(email, username, password):
 def get_token(email):
     """
     Retrieves the authentication token for a user based on their email.
-
     Args:
         email (str): The user's email address.
-
     Returns:
-        str or None: The user's token if found, otherwise None.
+        str or None: The authentication token if found, otherwise None.
     """
     with sqlite3.connect(DATABASE) as db:
         cursor = db.cursor()
@@ -101,12 +105,10 @@ def get_token(email):
 
 def insert_token(email, token):
     """
-    Inserts a new token into the 'logged_in_users' table for the specified email.
-
+    Inserts a new authentication token for a user into the 'logged_in_users' table.
     Args:
         email (str): The user's email address.
-        token (str): The authentication token to store.
-
+        token (str): The authentication token.
     Returns:
         None
     """
@@ -117,14 +119,12 @@ def insert_token(email, token):
 
 def validate_login(email, password):
     """
-    Validates user credentials by checking if a user with the given email and password exists.
-
+    Validates a user's login credentials by checking the email and password.
     Args:
         email (str): The user's email address.
         password (str): The user's password.
-
     Returns:
-        bool: True if credentials are valid, False otherwise.
+        bool: True if the credentials are valid, False otherwise.
     """
     with sqlite3.connect(DATABASE) as db:
         cursor = db.cursor()
@@ -134,15 +134,13 @@ def validate_login(email, password):
         stored_hash = result[0]
         return check_password(password, stored_hash)
 
-def delete_logged_in_user(token):
+def sign_out_user(token):
     """
-    Deletes a logged-in user session based on the authentication token.
-
+    Signs out a user by deleting their authentication token from the database.
     Args:
-        token (str): The user's authentication token.
-
+        token (str): The authentication token.
     Returns:
-        str or None: The email of the deleted user if found, otherwise None.
+        str or None: The user's email if the token was found and deleted, otherwise None.
     """
     with sqlite3.connect(DATABASE) as db:
         cursor = db.cursor()
@@ -157,13 +155,11 @@ def delete_logged_in_user(token):
 
 def get_email_by_token(token):
     """
-    Retrieves the email address associated with a given authentication token.
-
+    Retrieves the email associated with a given authentication token.
     Args:
         token (str): The authentication token.
-
     Returns:
-        str or None: The user's email if found, otherwise None.
+        str or None: The user's email if the token is found, otherwise None.
     """
     with sqlite3.connect(DATABASE) as db:
         cursor = db.cursor()
@@ -173,13 +169,11 @@ def get_email_by_token(token):
 
 def get_user_info(email):
     """
-    Retrieves a user's email and username based on their email address.
-
+    Retrieves the email and username of a user based on their email address.
     Args:
         email (str): The user's email address.
-
     Returns:
-        tuple or None: A tuple (email, username) if the user exists, otherwise None.
+        tuple or None: A tuple containing the user's email and username, or None if not found.
     """
     with sqlite3.connect(DATABASE) as db:
         cursor = db.cursor()
@@ -188,12 +182,10 @@ def get_user_info(email):
     
 def update_username_db(email, new_username):
     """
-    Updates the username of a user identified by their email address.
-
+    Updates a user's username in the database.
     Args:
         email (str): The user's email address.
-        new_username (str): The new username to be set.
-
+        new_username (str): The new username to set.
     Returns:
         None
     """
@@ -204,12 +196,10 @@ def update_username_db(email, new_username):
 
 def update_password_db(email, new_password):
     """
-    Updates a user's password in the database (hashed using bcrypt).
-
+    Updates a user's password in the database.
     Args:
         email (str): The user's email address.
-        new_password (str): The new plain-text password.
-
+        new_password (str): The new password to set.
     Returns:
         None
     """
@@ -221,11 +211,9 @@ def update_password_db(email, new_password):
 
 def get_user_password(email):
     """
-    Retrieves the hashed password associated with a user's email.
-
+    Retrieves the hashed password of a user based on their email address.
     Args:
         email (str): The user's email address.
-
     Returns:
         str or None: The hashed password if found, otherwise None.
     """
@@ -237,12 +225,10 @@ def get_user_password(email):
 
 def create_budget(email, budget_name):
     """
-    Creates a new budget and its top-level budget element for a user.
-
+    Creates a new budget for a user and initializes its first element.
     Args:
         email (str): The user's email address.
-        budget_name (str): The name of the budget.
-
+        budget_name (str): The name of the budget to create.
     Returns:
         None
     """
@@ -257,13 +243,11 @@ def create_budget(email, budget_name):
 
 def get_user_budgets(email):
     """
-    Retrieves the list of budget names associated with a user.
-
+    Retrieves all budgets associated with a user's email address.
     Args:
         email (str): The user's email address.
-
     Returns:
-        list of str: A list of budget names.
+        list of str: A list of budget names associated with the user.
     """
     with sqlite3.connect(DATABASE) as db:
         cursor = db.cursor()
@@ -272,12 +256,10 @@ def get_user_budgets(email):
 
 def delete_budget_and_elements(email, budget_name):
     """
-    Deletes a budget and all associated budget elements for a user.
-
+    Deletes a budget and all its associated elements from the database.
     Args:
         email (str): The user's email address.
         budget_name (str): The name of the budget to delete.
-
     Returns:
         None
     """
@@ -289,16 +271,14 @@ def delete_budget_and_elements(email, budget_name):
 
 def insert_budget_element(email, budget_name, element_name, amount, path, parent_path):
     """
-    Inserts a new budget element into the 'budget_elements' table.
-
+    Inserts a new budget element into the database.
     Args:
         email (str): The user's email address.
-        budget_name (str): The name of the budget this element belongs to.
-        element_name (str): The name of the budget element.
-        amount (float): The amount assigned to this element.
-        path (str): The full unique path of this element.
-        parent_path (str or None): The path of the parent element, or None for top-level.
-
+        budget_name (str): The name of the budget.
+        element_name (str): The name of the new budget element.
+        amount (float): The amount for the new budget element.
+        path (str): The full path of the new budget element.
+        parent_path (str): The path of the parent budget element.
     Returns:
         None
     """
@@ -312,12 +292,10 @@ def insert_budget_element(email, budget_name, element_name, amount, path, parent
 
 def budget_exists(email, budget_name):
     """
-    Checks whether a budget exists for the specified user.
-
+    Checks if a budget exists for a given user.
     Args:
         email (str): The user's email address.
-        budget_name (str): The name of the budget to check.
-
+        budget_name (str): The name of the budget.
     Returns:
         bool: True if the budget exists, False otherwise.
     """
@@ -328,16 +306,20 @@ def budget_exists(email, budget_name):
 
 def get_budget_elements_by_path(requester_email, owner_email, budget_name, parent_path):
     """
-    Retrieves budget elements that are direct children of a given parent path for a specific budget.
-
+    Retrieves all budget elements under a given path for a specific budget.
     Args:
-        requester_email (str): The email of the user requesting the data (may be public viewer).
+        requester_email (str): The email of the user requesting the data.
         owner_email (str): The email of the budget owner.
         budget_name (str): The name of the budget.
-        parent_path (str): The path of the parent budget element.
-
+        parent_path (str or None): The parent path in the budget hierarchy for which to retrieve
+                                   child elements. Use None to fetch top-level elements.
     Returns:
-        list of tuples: (name, amount, path, parent_path, status) for visible child elements.
+        list of tuples: Each tuple represents a budget element with fields:
+            - name (str): Name of the budget element.
+            - amount (float): Amount allocated for the element.
+            - path (str): Full path identifier of the element.
+            - parent_path (str or None): Path of the parent element.
+            - status (str): Visibility status ('public' or 'private') of the element
     """
     with sqlite3.connect(DATABASE) as db:
         cursor = db.cursor()
@@ -365,13 +347,11 @@ def get_budget_elements_by_path(requester_email, owner_email, budget_name, paren
 
 def delete_budget_element_recursive(email, budget_name, path):
     """
-    Recursively deletes a budget element and all of its descendant elements from the database by path.
-
+    Recursively deletes a budget element and all its children from the database.
     Args:
         email (str): The user's email address.
         budget_name (str): The name of the budget.
-        path (str): The full path of the budget element to delete.
-
+        path (str): The path of the budget element to delete.
     Returns:
         None
     """
@@ -400,14 +380,12 @@ def delete_budget_element_recursive(email, budget_name, path):
 
 def update_budget_element_amount_db(email, budget_name, path, new_amount):
     """
-    Updates the amount for a specific budget element identified by its path.
-
+    Updates the amount of a specific budget element by path.
     Args:
         email (str): The user's email address.
         budget_name (str): The name of the budget.
-        path (str): The path of the budget element to update.
-        new_amount (float): The new amount to assign.
-
+        path (str): The full path of the budget element.
+        new_amount (float): The new amount to set for the budget element.
     Returns:
         None
     """
@@ -421,16 +399,14 @@ def update_budget_element_amount_db(email, budget_name, path, new_amount):
 
 def get_budget_element_amount(requester_email, owner_email, budget_name, path):
     """
-    Retrieves the amount assigned to a specific budget element by path.
-
+    Retrieves the amount of a specific budget element by path.
     Args:
         requester_email (str): The email of the user requesting the data.
         owner_email (str): The email of the budget owner.
         budget_name (str): The name of the budget.
         path (str): The full path of the budget element.
-
     Returns:
-        float or None: The amount if accessible, otherwise None.
+        float or None: The amount of the budget element if found, otherwise None.
     """
     with sqlite3.connect(DATABASE) as db:
         cursor = db.cursor()
@@ -459,18 +435,15 @@ def get_budget_element_amount(requester_email, owner_email, budget_name, path):
 
 def replace_keywords(email, budget_name, new_keywords):
     """
-    Replaces all keywords associated with a specific budget.
-
+    Replaces the keywords for a given budget with new ones.
     Args:
         email (str): The user's email address.
         budget_name (str): The name of the budget.
-        new_keywords (list of str): The new list of keywords to associate.
-
-    Raises:
-        ValueError: If more than 10 keywords are provided.
-
+        new_keywords (list of str): List of new keywords to set for the budget.
     Returns:
         None
+    Raises:
+        ValueError: If the number of keywords exceeds 10.
     """
     if len(new_keywords) > 10:
         raise ValueError("Maximum of 10 keywords allowed.")
@@ -490,15 +463,14 @@ def replace_keywords(email, budget_name, new_keywords):
 
 def get_keywords(requester_email, owner_email, budget_name):
     """
-    Retrieves the list of keywords for a given budget.
-
+    Retrieves the keywords associated with a budget, considering visibility rules.
     Args:
-        requester_email (str): Email of the requester (may be different than the owner).
-        owner_email (str): Email of the budget owner.
-        budget_name (str): Name of the budget.
-
+        requester_email (str): The email of the user requesting the data.
+        owner_email (str): The email of the budget owner.
+        budget_name (str): The name of the budget.
     Returns:
-        list of str: List of keywords, or empty list if access denied.
+        list of str: A list of keywords associated with the budget, or an empty list 
+                     if access is denied.
     """
     with sqlite3.connect(DATABASE) as db:
         cursor = db.cursor()
@@ -521,12 +493,10 @@ def get_keywords(requester_email, owner_email, budget_name):
 def update_budget_status(email, budget_name, status):
     """
     Updates the visibility status (public/private) of a budget.
-
     Args:
         email (str): The user's email address.
         budget_name (str): The name of the budget.
-        status (str): The new status ('public' or 'private').
-
+        status (str): The new status ('public' or 'private') to set.
     Returns:
         None
     """
@@ -540,12 +510,10 @@ def update_budget_status(email, budget_name, status):
 
 def get_budget_status(email, budget_name):
     """
-    Retrieves the current visibility status of a budget.
-
+    Retrieves the visibility status of a budget.
     Args:
         email (str): The user's email address.
         budget_name (str): The name of the budget.
-
     Returns:
         str or None: The status ('public' or 'private') if found, otherwise None.
     """
@@ -559,13 +527,11 @@ def get_budget_status(email, budget_name):
 
 def get_budget_element_status(email, budget_name, path):
     """
-    Retrieves the visibility status of a specific budget element by path.
-
+    Retrieves the visibility status of a specific budget element.
     Args:
         email (str): The user's email address.
         budget_name (str): The name of the budget.
         path (str): The full path of the budget element.
-
     Returns:
         str or None: The status ('public' or 'private') if found, otherwise None.
     """
@@ -580,14 +546,12 @@ def get_budget_element_status(email, budget_name, path):
 
 def update_budget_element_status(email, budget_name, path, status):
     """
-    Updates the visibility status (public/private) of a specific budget element.
-
+    Updates the visibility status of a specific budget element.
     Args:
         email (str): The user's email address.
         budget_name (str): The name of the budget.
         path (str): The full path of the budget element.
         status (str): The new status ('public' or 'private') to set.
-
     Returns:
         None
     """
@@ -602,16 +566,13 @@ def update_budget_element_status(email, budget_name, path, status):
 
 def get_element_parent_and_status(email, budget_name, path):
     """
-    Retrieves the parent path and the visibility status of that parent
-    for a given budget element.
-
+    Retrieves the parent path and status of a specific budget element.
     Args:
         email (str): The user's email address.
         budget_name (str): The name of the budget.
-        path (str): The full path of the current budget element.
-
+        path (str): The full path of the budget element.
     Returns:
-        tuple or None: A tuple (parent_path, parent_status) if the parent exists, otherwise None.
+        tuple: (parent_path, parent_status) if found, otherwise None.
     """
     with sqlite3.connect(DATABASE) as db:
         cursor = db.cursor()
@@ -642,14 +603,13 @@ def get_element_parent_and_status(email, budget_name, path):
 
 def set_all_children_private(email, budget_name, parent_path, cursor=None):
     """
-    Recursively sets all child elements of a given budget element to 'private' status.
-
+    Recursively sets all child elements of a given parent path to 'private'.
     Args:
         email (str): The user's email address.
         budget_name (str): The name of the budget.
-        parent_path (str): The path of the parent element whose children should be updated.
-        cursor (sqlite3.Cursor, optional): Existing cursor for reuse. If not provided, one will be created.
-
+        parent_path (str): The path of the parent element.
+        cursor (sqlite3.Cursor, optional): An existing database cursor. If None, 
+                                           a new connection is created.
     Returns:
         None
     """
@@ -680,15 +640,13 @@ def set_all_children_private(email, budget_name, parent_path, cursor=None):
 
 def add_income_source(email, budget_name, element_path, source_name, amount):
     """
-    Adds a new income source to the specified budget element identified by path.
-
+    Adds a new income source to a specific budget element by path.
     Args:
         email (str): The user's email address.
         budget_name (str): The name of the budget.
         element_path (str): The path of the budget element.
         source_name (str): The name of the income source.
-        amount (float): The amount of income to add.
-
+        amount (float): The amount associated with the income source.
     Returns:
         None
     """
@@ -702,16 +660,14 @@ def add_income_source(email, budget_name, element_path, source_name, amount):
 
 def get_income_sources(requester_email, owner_email, budget_name, element_path):
     """
-    Retrieves income sources for a given budget element.
-
+    Retrieves all income sources for a specific budget element by path.
     Args:
-        requester_email (str): Email of the requester.
-        owner_email (str): Email of the budget owner.
-        budget_name (str): Name of the budget.
-        element_path (str): Path of the budget element.
-
+        requester_email (str): The email of the user requesting the data.
+        owner_email (str): The email of the budget owner.
+        budget_name (str): The name of the budget.
+        element_path (str): The path of the budget element.
     Returns:
-        list of tuples: Each tuple is (source_name, amount) or empty list if access denied.
+        list of tuples: Each tuple contains (source_name, amount) for the income sources.
     """
     with sqlite3.connect(DATABASE) as db:
         print("owner_email", owner_email)
@@ -744,14 +700,12 @@ def get_income_sources(requester_email, owner_email, budget_name, element_path):
 
 def delete_income_source(email, budget_name, element_path, source_name):
     """
-    Deletes a specific income source from a budget element by path.
-
+    Deletes a specific income source from a budget element.
     Args:
         email (str): The user's email address.
         budget_name (str): The name of the budget.
         element_path (str): The path of the budget element.
         source_name (str): The name of the income source to delete.
-
     Returns:
         None
     """
@@ -765,13 +719,11 @@ def delete_income_source(email, budget_name, element_path, source_name):
 
 def search_public_budgets_by_keywords(keywords):
     """
-    Searches for public budgets that contain any of the provided keywords.
-
+    Searches for public budgets that match any of the provided keywords.
     Args:
-        keywords (list of str): Keywords to match against budget keywords.
-
+        keywords (list of str): List of keywords to search for.
     Returns:
-        list of dict: Each dict contains 'name'.
+        list of dict: Each dictionary contains 'name' and 'owner_email' of the matching budgets.
     """
     with sqlite3.connect(DATABASE) as db:
         cursor = db.cursor()
@@ -786,13 +738,11 @@ def search_public_budgets_by_keywords(keywords):
 
 def get_owner_of_public_budget(budget_name):
     """
-    Retrieves the email address of the owner of a public budget.
-
+    Retrieves the owner of a public budget by its name.
     Args:
         budget_name (str): The name of the budget.
-
     Returns:
-        str or None: The email address of the owner if the budget exists and is public, otherwise None.
+        str or None: The email of the budget owner if found, otherwise None.
     """
     with sqlite3.connect(DATABASE) as db:
         cursor = db.cursor()
@@ -805,15 +755,12 @@ def get_owner_of_public_budget(budget_name):
 
 def get_all_budget_elements_for_public_display(owner_email, budget_name, parent_path):
     """
-    Returns all child elements under a given path for a public budget,
-    including both public and private ones (to be displayed as locked in UI).
-
+    Retrieves all budget elements for a public budget, including their income sources.
     Args:
-        owner_email (str): The email of the owner of the budget.
+        owner_email (str): The email of the budget owner.
         budget_name (str): The name of the budget.
         parent_path (str or None): The parent path in the budget hierarchy for which to retrieve
                                    child elements. Use None to fetch top-level elements.
-
     Returns:
         list of tuples: Each tuple represents a budget element with fields:
             - name (str): Name of the budget element.
@@ -832,14 +779,12 @@ def get_all_budget_elements_for_public_display(owner_email, budget_name, parent_
 
 def get_public_budget_owner_username(budget_name, owner_email):
     """
-    Returns the owner's username of a public budget.
-
+    Retrieves the username of the owner of a public budget.
     Args:
         budget_name (str): The name of the budget.
-        owner_email (str): The email address of the user.
-
+        owner_email (str): The email of the budget owner.
     Returns:
-        str or None: The owner's username if the budget is public and exists, otherwise None.
+        str or None: The username of the budget owner if the budget is public, otherwise None.
     """
     with sqlite3.connect(DATABASE) as db:
         cursor = db.cursor()
@@ -860,14 +805,12 @@ def get_public_budget_owner_username(budget_name, owner_email):
 
 def update_budget_last_updated(email, budget_name):
     """
-    Updates the 'last_modified' timestamp of a budget to the current date and time.
-
+    Updates the last_updated timestamp of a budget.
     Args:
         email (str): The user's email address.
         budget_name (str): The name of the budget.
-
     Returns:
-        None
+        bool: True if the update was successful, False if the budget does not exist.
     """
     current_time = datetime.now(timezone.utc).isoformat(timespec='seconds')
     with sqlite3.connect(DATABASE) as db:
@@ -889,18 +832,16 @@ def update_budget_last_updated(email, budget_name):
 
 def get_budget_last_updated(requester_email, owner_email, budget_name):
     """
-    Retrieves the last_modified timestamp of a budget if access is allowed.
-
+    Retrieves the last updated timestamp of a budget, considering visibility rules.
     Args:
-        requester_email (str or None): The email of the user making the request (None if unauthenticated).
+        requester_email (str): The email of the user requesting the data.
         owner_email (str): The email of the budget owner.
         budget_name (str): The name of the budget.
-
     Returns:
-        tuple:
-            - success (bool): True if access is allowed and data found, False otherwise.
-            - message (str): Error message if access denied or not found.
-            - timestamp (str or None): The last_modified timestamp if found.
+        tuple: (bool, str, str or None)
+            - bool: True if access is granted, False otherwise.
+            - str: Message indicating the result of the access check.
+            - str or None: The last updated timestamp if access is granted, otherwise None.
     """
     with sqlite3.connect(DATABASE) as db:
         cursor = db.cursor()
@@ -922,15 +863,13 @@ def get_budget_last_updated(requester_email, owner_email, budget_name):
 
 def add_budget_review(owner_email, budget_name, reviewer_email, rating, text):
     """
-    Adds or replaces a review for a specific budget.
-
+    Adds or updates a review for a budget.
     Args:
         owner_email (str): Owner of the budget being reviewed.
-        budget_name (str): Name of the budget being reviewed.
-        reviewer_email (str): The user submitting the review.
-        rating (int): Rating between 1 and 5.
-        text (str): The review text (max 100 words, should be validated before calling).
-
+        budget_name (str): Name of the budget.
+        reviewer_email (str): The email of the reviewer.
+        rating (int): Rating given by the reviewer.
+        text (str): Review text.
     Returns:
         None
     """
@@ -947,18 +886,14 @@ def add_budget_review(owner_email, budget_name, reviewer_email, rating, text):
 
 def delete_budget_review(owner_email, budget_name, requester_email):
     """
-    Deletes a review if the requester is the same as the reviewer.
-
+    Deletes a review for a budget.
     Args:
         owner_email (str): Owner of the budget being reviewed.
         budget_name (str): Name of the budget.
-        reviewer_email (str): The original reviewer.
-        requester_email (str): The user attempting the deletion.
-
+        requester_email (str): The email of the user requesting the deletion.
     Returns:
-        bool: True if deleted, False if not authorized.
+        bool: True if the review was deleted, False if it didn't exist.
     """
-
     with sqlite3.connect(DATABASE) as db:
         cursor = db.cursor()
         cursor.execute("""
@@ -970,14 +905,12 @@ def delete_budget_review(owner_email, budget_name, requester_email):
 
 def get_budget_reviews(owner_email, budget_name):
     """
-    Retrieves all reviews for a given budget.
-
+    Retrieves all reviews for a budget.
     Args:
-        owner_email (str): Owner of the budget.
+        owner_email (str): Owner of the budget being reviewed.
         budget_name (str): Name of the budget.
-
     Returns:
-        list of dict: Each review includes reviewer, timestamp, rating, text.
+        list of dict: Each dictionary contains review data including reviewer email, timestamp, rating, and text.
     """
     with sqlite3.connect(DATABASE) as db:
         cursor = db.cursor()
@@ -1000,15 +933,14 @@ def get_budget_reviews(owner_email, budget_name):
 
 def get_specific_budget_review(owner_email, budget_name, reviewer_email):
     """
-    Retrieves a specific review for a budget by a given reviewer.
-
+    Retrieves a specific review for a budget.
     Args:
-        owner_email (str): The email of the budget owner.
-        budget_name (str): The name of the budget.
+        owner_email (str): Owner of the budget being reviewed.
+        budget_name (str): Name of the budget.
         reviewer_email (str): The email of the reviewer.
-
     Returns:
-        dict or None: Dictionary with review data if found, otherwise None.
+        dict or None: A dictionary containing review data including reviewer email, timestamp, rating, and text,
+                      or None if the review doesn't exist.
     """
     with sqlite3.connect(DATABASE) as db:
         cursor = db.cursor()
@@ -1029,10 +961,20 @@ def get_specific_budget_review(owner_email, budget_name, reviewer_email):
 
 def collect_public_elements_and_income(owner_email, budget_name, path):
     """
-    Recursively collects all public budget elements starting from a path, including their income sources.
-
+    Recursively collects all public budget elements and their income sources under a given path.
+    Args:
+        owner_email (str): The email of the budget owner.
+        budget_name (str): The name of the budget.
+        path (str): The path of the budget element to start from.
     Returns:
-        (elements: list of tuples, income_sources: list of dicts)
+        tuple: (list of tuples, list of dicts)
+            - list of tuples: Each tuple represents a budget element with fields:
+                - name (str): Name of the budget element.
+                - amount (float): Amount allocated for the element.
+                - path (str): Full path identifier of the element.
+                - parent_path (str or None): Path of the parent element.
+                - status (str): Visibility status ('public' or 'private') of the element
+            - list of dicts: Each dictionary contains income source data including path, source name, and amount.
     """
     with sqlite3.connect(DATABASE) as db:
         cursor = db.cursor()
@@ -1068,10 +1010,12 @@ def collect_public_elements_and_income(owner_email, budget_name, path):
 
 def generate_public_budget_snapshot(owner_email, budget_name):
     """
-    Constructs a full snapshot of a public budget, including all public elements and income sources.
-
+    Generates a snapshot of a public budget, including its elements and income sources.
+    Args:
+        owner_email (str): The email of the budget owner.
+        budget_name (str): The name of the budget.
     Returns:
-        dict: Full snapshot containing amount, keywords, public elements, and their income sources.
+        dict: A dictionary containing the budget name, amount, keywords, elements, and income sources.
     """
     amount = get_budget_element_amount(None, owner_email, budget_name, budget_name)
     keywords = get_keywords(None, owner_email, budget_name)
@@ -1096,6 +1040,16 @@ def generate_public_budget_snapshot(owner_email, budget_name):
     }
 
 def save_public_budget_snapshot(user_email, budget_name, owner_email, snapshot):
+    """
+    Saves a snapshot of a public budget for a specific user.
+    Args:
+        user_email (str): The email of the user saving the snapshot.
+        budget_name (str): The name of the budget.
+        owner_email (str): The email of the budget owner.
+        snapshot (dict): The budget snapshot to save.
+    Returns:
+        None
+    """
     with sqlite3.connect(DATABASE) as db:
         cursor = db.cursor()
         cursor.execute("""
@@ -1113,7 +1067,12 @@ def save_public_budget_snapshot(user_email, budget_name, owner_email, snapshot):
 
 def get_all_saved_budgets_for_user(user_email):
     """
-    Retrieves all saved budget snapshots for a specific user.
+    Retrieves all saved budgets for a specific user.
+    Args:
+        user_email (str): The email of the user.
+    Returns:
+        list of dict: Each dictionary contains saved budget data including original owner email,
+                        original budget name, saved name, and saved timestamp.
     """
     with sqlite3.connect(DATABASE) as db:
         cursor = db.cursor()
@@ -1137,6 +1096,12 @@ def get_all_saved_budgets_for_user(user_email):
 def get_specific_saved_budget(user_email, original_owner_email, original_budget_name):
     """
     Retrieves a specific saved budget snapshot.
+    Args:
+        user_email (str): The email of the user.
+        original_owner_email (str): The email of the original budget owner.
+        original_budget_name (str): The name of the original budget.
+    Returns:
+        dict or None: The saved budget snapshot if found, otherwise None.
     """
     with sqlite3.connect(DATABASE) as db:
         cursor = db.cursor()
@@ -1151,6 +1116,12 @@ def get_specific_saved_budget(user_email, original_owner_email, original_budget_
 def delete_saved_budget(user_email, original_owner_email, original_budget_name):
     """
     Deletes a specific saved budget snapshot.
+    Args:
+        user_email (str): The email of the user.
+        original_owner_email (str): The email of the original budget owner.
+        original_budget_name (str): The name of the original budget.
+    Returns:
+        bool: True if the deletion was successful, False if the budget didn't exist.
     """
     with sqlite3.connect(DATABASE) as db:
         cursor = db.cursor()

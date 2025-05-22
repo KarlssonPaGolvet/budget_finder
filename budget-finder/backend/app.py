@@ -117,7 +117,7 @@ def sign_out_route():
     if not token:
         return jsonify({'error': "Missing token"}), 401
 
-    email = delete_logged_in_user(token)
+    email = sign_out_user(token)
     if not email:
         return jsonify({'error': "User not found"}), 404
 
