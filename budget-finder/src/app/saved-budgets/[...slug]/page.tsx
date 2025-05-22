@@ -3,6 +3,11 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
+import BudgetHeader from '@/components/budget/BudgetHeader';
+import AmountSection from '@/components/budget/AmountSection';
+import IncomeSection from '@/components/budget/IncomeSection';
+import ExpenditureSection from '@/components/budget/ExpenditureSection';
+import KeywordsSection from '@/components/budget/KeywordsSection';
 import NavbarSignedIn from '@/components/NavbarSignedIn';
 import { getSavedBudget } from '@/utils/api';
 
@@ -58,7 +63,13 @@ export default function SavedBudgetPage() {
           <p className="text-red-500 text-center mt-10">{error}</p>
         ) : snapshot ? (
           <>
-            <h1 className="text-3xl font-bold mb-2">Saved Budget: {currentName}</h1>
+            <BudgetHeader
+              currentName={currentName}
+              lastUpdated={null} // No timestamp saved in snapshot
+              elementStatus="public"
+              handleToggleStatus={() => {}}
+              readonly={true}
+            />
 
             {slugArray.length > 1 && (
               <div className="flex gap-4 mb-4">
@@ -87,65 +98,51 @@ export default function SavedBudgetPage() {
               </div>
             )}
 
-            <div className="mb-6">
-              <h2 className="text-xl font-semibold mb-2">Keywords</h2>
-              {snapshot.keywords.length > 0 ? (
-                <div className="flex flex-wrap gap-2">
-                  {snapshot.keywords.map((k: string, i: number) => (
-                    <span key={i} className="px-3 py-1 bg-yellow-100 rounded-full text-sm">{k}</span>
-                  ))}
-                </div>
-              ) : (
-                <p className="text-gray-500">No keywords.</p>
-              )}
-            </div>
+            <KeywordsSection
+              keywords={snapshot.keywords}
+              newKeywordsInput=""
+              setNewKeywordsInput={() => {}}
+              keywordError=""
+              handleReplaceKeywords={() => {}}
+              readonly={true}
+            />
 
-            <div className="mb-6">
-              <h2 className="text-xl font-semibold mb-2">
-                {isTopLevel ? 'Money from Previously' : 'Budgeted Amount'}
-              </h2>
-              <p>${amount.toFixed(2)}</p>
-            </div>
+            <AmountSection
+              Other={amount}
+              incomeSources={incomeSources}
+              elements={childElements}
+              newTotal=""
+              setNewTotal={() => {}}
+              handleTotalSubmit={() => {}}
+              readonly={true}
+              isRoot={isTopLevel}
+            />
 
-            <div className="mb-6">
-              <h2 className="text-xl font-semibold mb-2">Income Sources</h2>
-              {incomeSources.length > 0 ? (
-                <ul className="list-disc ml-5">
-                  {incomeSources.map((src: any, i: number) => (
-                    <li key={i}>{src.source_name}: ${src.amount.toFixed(2)}</li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="text-gray-500">No income sources.</p>
-              )}
-            </div>
+            <IncomeSection
+              incomeSources={incomeSources}
+              incomeName=""
+              setIncomeName={() => {}}
+              incomeAmount=""
+              setIncomeAmount={() => {}}
+              handleAddIncomeSource={() => {}}
+              handleDeleteIncomeSource={() => {}}
+              readonly={true}
+            />
 
-            <div className="mb-6">
-              <h2 className="text-xl font-semibold mb-2">Expenditures</h2>
-              {childElements.length > 0 ? (
-                <ul className="space-y-2">
-                  {childElements.map((el: any, i: number) => (
-                    <li key={i} className="flex justify-between items-center">
-                      <Link
-                        href={`/saved-budgets/${el.path}?original_owner=${encodeURIComponent(originalOwner || '')}`}
-                        className="text-blue-600 hover:underline"
-                      >
-                        {el.name} (${el.amount.toFixed(2)})
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="text-gray-500">No expenditures.</p>
-              )}
-            </div>
-
-            <div className="mb-6">
-              <h2 className="text-xl font-semibold mb-2">Remaining Amount</h2>
-              <p className={remaining < 0 ? 'text-red-600 font-bold' : 'text-green-600 font-bold'}>
-                ${remaining.toFixed(2)}
-              </p>
-            </div>
+            <ExpenditureSection
+              elements={childElements}
+              expenditure=""
+              setExpenditure={() => {}}
+              amount=""
+              setAmount={() => {}}
+              handleAddElement={() => {}}
+              elementError=""
+              handleDeleteElement={() => {}}
+              query={null}
+              ownerEmail={originalOwner}
+              readonly={true}
+              basePath="saved-budgets"
+            />
           </>
         ) : null}
       </div>

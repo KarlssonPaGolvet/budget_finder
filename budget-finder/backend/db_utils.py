@@ -670,9 +670,6 @@ def get_income_sources(requester_email, owner_email, budget_name, element_path):
         list of tuples: Each tuple contains (source_name, amount) for the income sources.
     """
     with sqlite3.connect(DATABASE) as db:
-        print("owner_email", owner_email)
-        print("budget_name", budget_name)
-        print("element_path", element_path)
         cursor = db.cursor()
 
         cursor.execute("SELECT status FROM budgets WHERE user_email = ? AND name = ?", (owner_email, budget_name))
@@ -959,6 +956,48 @@ def get_specific_budget_review(owner_email, budget_name, reviewer_email):
             }
         return None
 
+def get_root_public_element_and_income(owner_email, budget_name):
+    """
+    Retrieves the root public budget element and its income sources.
+    Args:
+        owner_email (str): The email of the budget owner.
+        budget_name (str): The name of the budget.
+    Returns:
+        tuple: (list of tuples, list of dicts)
+            - list of tuples: Each tuple represents a budget element with fields:
+                - name (str): Name of the budget element.
+                - amount (float): Amount allocated for the element.
+                - path (str): Full path identifier of the element.
+                - parent_path (str or None): Path of the parent element.
+                - status (str): Visibility status ('public' or 'private') of the element
+            - list of dicts: Each dictionary contains income source data including path, source name, and amount.
+    """
+    with sqlite3.connect(DATABASE) as db:
+        cursor = db.cursor()
+        cursor.execute("""
+            SELECT name, amount, path, parent_path, status
+            FROM budget_elements
+            WHERE user_email = ? AND budget_name = ? AND path = ? AND status = 'public'
+        """, (owner_email, budget_name, budget_name))
+        row = cursor.fetchone()
+
+    elements = []
+    income_sources = []
+
+    if row:
+        name, amount, path, parent_path, status = row
+        elements.append((name, amount, path, parent_path, status))
+        sources = get_income_sources(None, owner_email, budget_name, path)
+        for source_name, source_amount in sources:
+            income_sources.append({
+                'path': path,
+                'source_name': source_name,
+                'amount': source_amount
+            })
+
+    return elements, income_sources
+
+
 def collect_public_elements_and_income(owner_email, budget_name, path):
     """
     Recursively collects all public budget elements and their income sources under a given path.
@@ -988,10 +1027,10 @@ def collect_public_elements_and_income(owner_email, budget_name, path):
     all_elements = []
     all_income_sources = []
 
+
     for name, amount, element_path, parent_path, status in rows:
         # Add this public element
         all_elements.append((name, amount, element_path, parent_path, status))
-
         # Fetch its income sources
         sources = get_income_sources(None, owner_email, budget_name, element_path)
         for source_name, source_amount in sources:
@@ -1020,9 +1059,14 @@ def generate_public_budget_snapshot(owner_email, budget_name):
     amount = get_budget_element_amount(None, owner_email, budget_name, budget_name)
     keywords = get_keywords(None, owner_email, budget_name)
 
-    # Collect all nested public elements and income
-    elements, income_sources = collect_public_elements_and_income(owner_email, budget_name, budget_name)
+    # Get public elements and incomes for top level
+    root_elements, root_income_sources = get_root_public_element_and_income(owner_email, budget_name)
+    # Collect nested public elements and income for all children
+    children_elements, children_income_sources = collect_public_elements_and_income(owner_email, budget_name, budget_name) 
 
+    elements = root_elements + children_elements
+    income_sources = root_income_sources + children_income_sources
+    print(elements)
     return {
         'budget_name': budget_name,
         'amount': amount,

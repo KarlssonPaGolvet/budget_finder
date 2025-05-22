@@ -14,6 +14,7 @@ interface ExpenditureSectionProps {
   query?: string | null;
   ownerEmail?: string | null;
   readonly?: boolean;
+  basePath: 'budget-display' | 'saved-budgets';
 }
 
 // ExpenditureSection component
@@ -30,6 +31,7 @@ const ExpenditureSection: React.FC<ExpenditureSectionProps> = ({
   query,
   ownerEmail,
   readonly = false,
+  basePath,
 }) => {
   return (
     <div className="mb-6">
@@ -65,59 +67,61 @@ const ExpenditureSection: React.FC<ExpenditureSectionProps> = ({
 
       {elementError && <p className="text-red-500 text-xs mt-2">{elementError}</p>}
 
+
+      {/* Header for the list of expenditures */}
+      <h2 className="text-xl font-semibold mt-6 mb-2">Expenditures</h2>
+
       {/* List of current expenditures */}
-      {elements.length > 0 && (
-        <div className="mt-6">
-          <h2 className="text-lg font-semibold mb-2">Expenditures</h2>
-          <ul>
-            {elements.map((el, i) => (
-              <li key={i} className="mb-2 flex justify-between items-center">
-                <div>
-                  {readonly ? (
-                    el.status === 'public' ? (
-                      <Link
-                        href={`/budget-display/${el.path}${
-                          query
-                            ? `?q=${encodeURIComponent(query)}&owner_email=${encodeURIComponent(ownerEmail || '')}`
-                            : `?owner_email=${encodeURIComponent(ownerEmail || '')}`
-                        }`}
-                        className="text-blue-600 hover:underline"
-                      >
-                        {el.name} (${el.amount.toFixed(2)})
-                      </Link>
-                    ) : (
-                      <span className="text-gray-600">
-                        {el.name} (${el.amount.toFixed(2)})
-                      </span>
-                    )
-                  ) : (
+      {elements.length > 0 ? (
+        <ul>
+          {elements.map((el, i) => (
+            <li key={i} className="mb-2 flex justify-between items-center">
+              <div>
+                {readonly ? (
+                  el.status === 'public' ? (
                     <Link
-                      href={`/budgets/${el.path}`}
-                      className="text-blue-500 hover:underline"
+                      href={`/${basePath}/${el.path}${
+                        query ? `?q=${encodeURIComponent(query)}&` : '?'
+                      }${
+                        basePath === 'budget-display'
+                          ? `owner_email=${encodeURIComponent(ownerEmail || '')}`
+                          : `original_owner=${encodeURIComponent(ownerEmail || '')}`
+                      }`}
+                      className="text-blue-600 hover:underline"
                     >
                       {el.name} (${el.amount.toFixed(2)})
                     </Link>
-                  )}
-                  <span
-                    className={`ml-2 text-sm font-medium ${
-                      el.status === 'public' ? 'text-green-600' : 'text-red-600'
-                    }`}
-                  >
-                    [{el.status}]
-                  </span>
-                </div>
-                {!readonly && (
-                  <button
-                    onClick={() => handleDeleteElement(el.path)}
-                    className="text-red-500 hover:text-red-700 ml-2"
-                  >
-                    🗑️
-                  </button>
+                  ) : (
+                    <span className="text-gray-600">
+                      {el.name} (${el.amount.toFixed(2)})
+                    </span>
+                  )
+                ) : (
+                  <Link href={`/budgets/${el.path}`} className="text-blue-500 hover:underline">
+                    {el.name} (${el.amount.toFixed(2)})
+                  </Link>
                 )}
-              </li>
-            ))}
-          </ul>
-        </div>
+                <span
+                  className={`ml-2 text-sm font-medium ${
+                    el.status === 'public' ? 'text-green-600' : 'text-red-600'
+                  }`}
+                >
+                  [{el.status}]
+                </span>
+              </div>
+              {!readonly && (
+                <button
+                  onClick={() => handleDeleteElement(el.path)}
+                  className="text-red-500 hover:text-red-700 ml-2"
+                >
+                  🗑️
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-gray-500 text-s">No expenditures.</p>
       )}
     </div>
   );

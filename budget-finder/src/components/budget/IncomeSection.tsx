@@ -63,19 +63,25 @@ const IncomeSection: React.FC<IncomeSectionProps> = ({
 
       {/* List of current income sources */}
       <ul className="mt-3">
-        {incomeSources.map((src, i) => (
-          <li key={i} className="flex justify-between items-center">
-            <span>
-              {src.source_name}: ${src.amount}
-            </span>
-            <button
-              onClick={() => handleDeleteIncomeSource(src.source_name)} // Function to handle deleting an income source
-              className="text-red-500 hover:text-red-700"
-            >
-              🗑️
-            </button>
-          </li>
-        ))}
+        {incomeSources.length > 0 ? (
+          incomeSources.map((src, i) => (
+            <li key={i} className="flex justify-between items-center">
+              <span>
+                {src.source_name}: ${src.amount}
+              </span>
+              {!readonly && (
+                <button
+                  onClick={() => handleDeleteIncomeSource(src.source_name)} // Function to handle deleting an income source
+                  className="text-red-500 hover:text-red-700"
+                >
+                  🗑️
+                </button>
+              )}
+            </li>
+          ))
+        ) : (
+          <p className="text-gray-500">No income sources.</p>
+        )}
       </ul>
     </div>
   );

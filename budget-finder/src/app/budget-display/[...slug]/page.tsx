@@ -9,6 +9,7 @@ import AmountSection from '@/components/budget/AmountSection';
 import IncomeSection from '@/components/budget/IncomeSection';
 import ExpenditureSection from '@/components/budget/ExpenditureSection';
 import KeywordsSection from '@/components/budget/KeywordsSection';
+import ReviewSection from '@/components/budget/ReviewSection';
 import NavbarSignedIn from '@/components/NavbarSignedIn';
 import {
   getUserData,
@@ -214,6 +215,28 @@ export default function PublicBudgetDisplay() {
     }
   };
 
+  const handleDeleteReview = async () => {
+    if (!confirm("Are you sure you want to delete your review?")) return;
+    setDeletingReview(true);
+    try {
+      const token = sessionStorage.getItem('token');
+      await deleteReview(token!, budgetName, ownerEmail!);
+      setMyReview(null);
+      setNewRating(1);
+      setNewText('');
+      const updated = await getReviews(budgetName, ownerEmail!);
+      setReviews(updated.reviews);
+      const avg = updated.reviews.reduce((sum, r) => sum + r.rating, 0) / updated.reviews.length;
+      setAverageRating(avg);
+    } catch (err) {
+      console.error(err);
+      alert("Failed to delete your review.");
+    } finally {
+      setDeletingReview(false);
+    }
+  };
+
+
   // Calculate total income by summing amounts from income sources
   const totalIncome = incomeSources.reduce((acc, src) => acc + src.amount, 0);
   // Calculate total expenditures by summing amounts from child elements
@@ -325,6 +348,7 @@ export default function PublicBudgetDisplay() {
                 query={query}
                 ownerEmail={ownerEmail}
                 readonly={true}
+                basePath="budget-display"
               />
 
               {/* Save budget button */}
@@ -347,126 +371,21 @@ export default function PublicBudgetDisplay() {
               )}
 
               {/* Reviews section */}
-              <div className="mb-10">
-                <h2 className="text-xl font-semibold mb-2">Reviews</h2>
-                <p className="mb-2 text-sm text-gray-600">Average rating: {averageRating.toFixed(1)} / 5</p>
-                
-                {isSignedIn && !isOwner && (
-                  <div className="mb-4">
-                    {/* Display current user's review if it exists */}
-                    {myReview && (
-                      <div className="relative border border-gray-300 rounded p-4 mb-4 bg-white">
-                        <h3 className="text-md font-semibold mb-1">Your Previous Review</h3>
-                        <p className="text-sm text-gray-600 mb-1">Rating: {myReview.rating} / 5</p>
-                        <p className="text-sm text-gray-700 whitespace-pre-wrap mb-2">{myReview.text}</p>
-                        <span className="absolute top-2 right-2 text-xs text-gray-500">
-                          {new Date(myReview.timestamp).toLocaleString()}
-                        </span>
-                        <button
-                          onClick={async () => {
-                            if (!confirm("Are you sure you want to delete your review?")) return;
-                            setDeletingReview(true);
-                            try {
-                              const token = sessionStorage.getItem('token');
-                              await deleteReview(token!, budgetName, ownerEmail!);
-                              setMyReview(null);
-                              setNewRating(1);
-                              setNewText('');
-                              const updated = await getReviews(budgetName, ownerEmail!);
-                              setReviews(updated.reviews);
-                              if (updated.reviews.length > 0) {
-                                const avg = updated.reviews.reduce((sum, r) => sum + r.rating, 0) / updated.reviews.length;
-                                setAverageRating(avg);
-                              } else {
-                                setAverageRating(0);
-                              }
-                            } catch (err) {
-                              console.error(err);
-                              alert("Failed to delete your review.");
-                            } finally {
-                              setDeletingReview(false);
-                            }
-                          }}
-                          disabled={deletingReview}
-                          className="absolute bottom-2 right-2 text-lg hover:text-red-600 cursor-pointer disabled:opacity-50"
-                          title="Delete review"
-                        >
-                          🗑️
-                        </button>
-                      </div>
-                    )}
-
-                    {/* Review input form */}
-                    <label className="block mb-1">Your rating:</label>
-                    <select
-                      className="border px-2 py-1 mb-2"
-                      value={newRating}
-                      onChange={(e) => setNewRating(Number(e.target.value))}
-                    >
-                      {[1, 2, 3, 4, 5].map((r) => (
-                        <option key={r} value={r}>{r}</option>
-                      ))}
-                    </select>
-
-                    <label className="block mb-1">Your review (max 1000 characters):</label>
-                    <textarea
-                      ref={textareaRef}
-                      value={newText}
-                      onChange={(e) => setNewText(e.target.value)}
-                      className="w-full border px-2 py-1 overflow-hidden resize-none"
-                      style={{ minHeight: '4rem' }} // Optional base height
-                    />
-                    <div className="flex justify-between items-center mt-2">
-                      <button
-                        onClick={handleReviewSubmit}
-                        className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
-                      >
-                        POST
-                      </button>
-                      <span
-                        className={`text-sm ${newText.length > 1000 ? 'text-red-500' : 'text-gray-500'}`}
-                      >
-                        {newText.length}/1000
-                      </span>
-                    </div>
-                  </div>
-                )}
-                <h2 className="text-lg font-semibold mb-2"> All user reviews: </h2>
-
-                {/* Display past reviews */}
-                {reviews.length > 0 ? (
-                  reviews.map((review, i) => (
-                    <div key={i} className="mb-4 border rounded p-3 bg-white relative">
-                      {/* Posted timestamp top-right */}
-                      <span className="absolute top-2 right-2 text-xs text-gray-500">
-                        {new Date(review.timestamp).toLocaleString()}
-                      </span>
-
-                      {/* Reviewer name and rating */}
-                      <p className="text-sm text-gray-800 mb-1 font-semibold">
-                        {review.reviewer} ({review.rating}/5)
-                      </p>
-
-                      {/* Auto-expanding read-only textarea */}
-                      <textarea
-                        readOnly
-                        value={review.text}
-                        className="w-full border rounded px-2 py-1 text-sm bg-gray-100 resize-none overflow-hidden"
-                        rows={1}
-                        ref={(el) => {
-                          if (el) {
-                            el.style.height = 'auto';
-                            el.style.height = `${el.scrollHeight}px`;
-                          }
-                        }}
-                      />
-                    </div>
-                  ))
-                ) : (
-                  <p className="text-gray-500">No reviews yet.</p>
-                )}
-
-              </div>
+              <ReviewSection
+                isSignedIn={isSignedIn}
+                isOwner={isOwner}
+                reviews={reviews}
+                myReview={myReview}
+                newRating={newRating}
+                setNewRating={setNewRating}
+                newText={newText}
+                setNewText={setNewText}
+                textareaRef={textareaRef}
+                handleReviewSubmit={handleReviewSubmit}
+                handleDeleteReview={handleDeleteReview}
+                deletingReview={deletingReview}
+                averageRating={averageRating}
+              />
             </>
           )}
         </div>

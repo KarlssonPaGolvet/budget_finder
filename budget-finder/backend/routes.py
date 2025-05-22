@@ -1008,6 +1008,7 @@ def get_saved_budgets_route(email):
         401 Unauthorized: If the token is invalid.
     """
     saved = get_all_saved_budgets_for_user(email)
+    
     return jsonify({'saved_budgets': saved}), 200
 
 @app.route('/api/get_saved_budget', methods=['GET'])
@@ -1034,7 +1035,7 @@ def get_saved_budget_route(email):
     snapshot = get_specific_saved_budget(email, original_owner_email, original_budget_name)
     if snapshot is None:
         return jsonify({'error': "Saved budget not found"}), 404
-
+    print(snapshot)
     return jsonify({'snapshot': snapshot}), 200
 
 @app.route('/api/delete_saved_budget', methods=['DELETE'])
