@@ -378,6 +378,7 @@ export default function BudgetPage() {
             newTotal={newTotal}
             setNewTotal={setNewTotal}
             handleTotalSubmit={handleTotalSubmit}
+            isRoot={slug[0] === currentName}
           />
           
           {/* Expenditure section to add and manage budget elements */}

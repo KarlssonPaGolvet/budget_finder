@@ -4,6 +4,11 @@ import React, { useRef, useEffect, useState } from 'react';
 import { useParams, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import Navbar from '@/components/Navbar';
+import BudgetHeader from '@/components/budget/BudgetHeader';
+import AmountSection from '@/components/budget/AmountSection';
+import IncomeSection from '@/components/budget/IncomeSection';
+import ExpenditureSection from '@/components/budget/ExpenditureSection';
+import KeywordsSection from '@/components/budget/KeywordsSection';
 import NavbarSignedIn from '@/components/NavbarSignedIn';
 import {
   getUserData,
@@ -231,15 +236,13 @@ export default function PublicBudgetDisplay() {
             <p className="text-red-500 text-center mt-10">{error}</p>
           ) : (
             <>
-              {/* Budget title and when it was last updated in local time */}
-              <div className="flex justify-between items-end mb-2 mt-10">
-                <h1 className="text-3xl font-bold">Budget: {currentName}</h1>
-                {lastUpdated && (
-                  <span className="text-sm text-gray-500 ml-4 whitespace-nowrap">
-                    Last updated: {new Date(lastUpdated).toLocaleString()}
-                  </span>
-                )}
-              </div>
+              <BudgetHeader
+                currentName={currentName}
+                lastUpdated={lastUpdated}
+                elementStatus="public" // Public budgets only
+                handleToggleStatus={() => {}}
+                readonly={true}
+              />
 
               {/* Show creator username if available */}
               {creatorUsername && (
@@ -279,87 +282,50 @@ export default function PublicBudgetDisplay() {
                 </div>
               )}
 
-              {/* Keywords section */}
-              <div className="mb-6">
-                <h2 className="text-xl font-semibold mb-2">Keywords</h2>
-                {keywords.length > 0 ? (
-                  <div className="flex flex-wrap gap-2">
-                    {keywords.map((k, i) => (
-                      <span key={i} className="px-3 py-1 bg-yellow-100 rounded-full text-sm">
-                        {k}
-                      </span>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="text-gray-500">No keywords.</p>
-                )}
-              </div>
+              <KeywordsSection
+                keywords={keywords}
+                newKeywordsInput=""
+                setNewKeywordsInput={() => {}}
+                keywordError=""
+                handleReplaceKeywords={() => {}}
+                readonly={true}
+              />
 
-              {/* Budgeted amount or "money from previously" display */}
-              <div className="mb-6">
-                <h2 className="text-xl font-semibold mb-2">
-                  {path === budgetName ? 'Money from Previously' : 'Budgeted Amount'}
-                </h2>
-                <p>${amount.toFixed(2)}</p>
-              </div>
+              <AmountSection
+                Other={amount}
+                incomeSources={incomeSources}
+                elements={elements}
+                newTotal=""
+                setNewTotal={() => {}}
+                handleTotalSubmit={() => {}}
+                readonly={true}
+                isRoot={path === budgetName}
+              />
 
-              {/* Income sources section */}
-              <div className="mb-6">
-                <h2 className="text-xl font-semibold mb-2">Income Sources</h2>
-                {incomeSources.length > 0 ? (
-                  <ul className="list-disc ml-5">
-                    {incomeSources.map((src, i) => (
-                      <li key={i}>{src.source_name}: ${src.amount.toFixed(2)}</li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="text-gray-500">No income sources.</p>
-                )}
-              </div>
+              <IncomeSection
+                incomeSources={incomeSources}
+                incomeName=""
+                setIncomeName={() => {}}
+                incomeAmount=""
+                setIncomeAmount={() => {}}
+                handleAddIncomeSource={() => {}}
+                handleDeleteIncomeSource={() => {}}
+                readonly={true}
+              />
 
-              {/* Expenditures section */}
-              <div className="mb-6">
-                <h2 className="text-xl font-semibold mb-2">Expenditures</h2>
-                {elements.length > 0 ? (
-                  <ul className="space-y-2">
-                    {elements.map((el, i) => (
-                      <li key={i} className="flex justify-between items-center">
-                        {/* Link to expenditure if public, otherwise plain text */}
-                        {el.status === 'public' ? (
-                          <Link
-                            href={`/budget-display/${el.path}${query ? `?q=${encodeURIComponent(query)}&owner_email=${encodeURIComponent(ownerEmail || '')}` : `?owner_email=${encodeURIComponent(ownerEmail || '')}`}`}
-                            className="text-blue-600 hover:underline"
-                          >
-                            {el.name} (${el.amount.toFixed(2)})
-                          </Link>
-                        ) : (
-                          <span className="text-gray-600">
-                            {el.name} (${el.amount.toFixed(2)})
-                          </span>
-                        )}
-                        {/* Status label */}
-                        <span
-                          className={`text-sm ${
-                            el.status === 'public' ? 'text-green-600' : 'text-red-500'
-                          }`}
-                        >
-                          [{el.status}]
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="text-gray-500">No expenditures.</p>
-                )}
-              </div>
-
-              {/* Remaining amount display with color coding */}
-              <div className="mb-6">
-                <h2 className="text-xl font-semibold mb-2">Remaining Amount</h2>
-                <p className={remainingAmount < 0 ? 'text-red-600 font-bold' : 'text-green-600 font-bold'}>
-                  ${remainingAmount.toFixed(2)}
-                </p>
-              </div>
+              <ExpenditureSection
+                elements={elements}
+                expenditure=""
+                setExpenditure={() => {}}
+                amount=""
+                setAmount={() => {}}
+                handleAddElement={() => {}}
+                elementError=""
+                handleDeleteElement={() => {}}
+                query={query}
+                ownerEmail={ownerEmail}
+                readonly={true}
+              />
 
               {/* Save budget button */}
               {isSignedIn && !isOwner && (

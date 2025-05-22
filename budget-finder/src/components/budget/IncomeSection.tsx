@@ -15,6 +15,7 @@ interface IncomeSectionProps {
   setIncomeAmount: (value: string) => void;
   handleAddIncomeSource: () => void;
   handleDeleteIncomeSource: (name: string) => void;
+  readonly?: boolean;
 }
 
 // IncomeSection component
@@ -27,6 +28,7 @@ const IncomeSection: React.FC<IncomeSectionProps> = ({
   setIncomeAmount,
   handleAddIncomeSource,
   handleDeleteIncomeSource,
+  readonly = false,
 }) => {
   return (
     <div className="mb-6">
@@ -34,26 +36,30 @@ const IncomeSection: React.FC<IncomeSectionProps> = ({
       <h2 className="text-xl font-semibold mb-2">Income Sources</h2>
 
       {/* Input fields for adding a new income source */}
-      <input
-        type="text"
-        placeholder="Source Name"
-        value={incomeName}
-        onChange={(e) => setIncomeName(e.target.value)} // Set the state for the income source name
-        className="border px-3 py-1 mr-2 rounded"
-      />
-      <input
-        type="number"
-        placeholder="Amount"
-        value={incomeAmount}
-        onChange={(e) => setIncomeAmount(e.target.value)} // Set the state for the income amount
-        className="border px-3 py-1 mr-2 rounded"
-      />
-      <button
-        onClick={handleAddIncomeSource} // Function to handle adding a new income source
-        className="bg-blue-500 text-white px-4 py-1 rounded hover:bg-blue-600"
-      >
-        Add Income
-      </button>
+      {!readonly && (
+        <>
+          <input
+            type="text"
+            placeholder="Source Name"
+            value={incomeName}
+            onChange={(e) => setIncomeName(e.target.value)}
+            className="border px-3 py-1 mr-2 rounded"
+          />
+          <input
+            type="number"
+            placeholder="Amount"
+            value={incomeAmount}
+            onChange={(e) => setIncomeAmount(e.target.value)}
+            className="border px-3 py-1 mr-2 rounded"
+          />
+          <button
+            onClick={handleAddIncomeSource}
+            className="bg-blue-500 text-white px-4 py-1 rounded hover:bg-blue-600"
+          >
+            Add Income
+          </button>
+        </>
+      )}
 
       {/* List of current income sources */}
       <ul className="mt-3">

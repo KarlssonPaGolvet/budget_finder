@@ -7,6 +7,7 @@ interface KeywordsSectionProps {
   setNewKeywordsInput: (value: string) => void;
   keywordError: string;
   handleReplaceKeywords: () => void;
+  readonly?: boolean;
 }
 
 // KeywordsSection component
@@ -17,6 +18,7 @@ const KeywordsSection: React.FC<KeywordsSectionProps> = ({
   setNewKeywordsInput,
   keywordError,
   handleReplaceKeywords,
+  readonly = false,
 }) => {
   // Function to handle input change
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -34,13 +36,26 @@ const KeywordsSection: React.FC<KeywordsSectionProps> = ({
     }
   };
 
-  return (
+  return readonly ? (
     <div className="mb-6">
-      {/* Header for the keywords section */}
+      <h2 className="text-xl font-semibold mb-2">Keywords</h2>
+      {keywords.length > 0 ? (
+        <div className="flex flex-wrap gap-2">
+          {keywords.map((k, i) => (
+            <span key={i} className="px-3 py-1 bg-yellow-100 rounded-full text-sm">
+              {k}
+            </span>
+          ))}
+        </div>
+      ) : (
+        <p className="text-gray-500">No keywords.</p>
+      )}
+    </div>
+  ) : (
+    <div className="mb-6">
       <h2 className="text-xl font-semibold mb-2 flex items-center gap-2">
         Keywords
         <span className="relative">
-          {/* Tooltip icon */}
           <span className="group w-5 h-5 flex items-center justify-center rounded-full bg-gray-300 text-xs font-bold text-gray-700 cursor-default">
             i
             <div className="absolute bottom-full mb-2 w-60 p-2 text-xs bg-white text-gray-700 border rounded shadow-lg opacity-0 group-hover:opacity-100 transition-opacity duration-200 z-10 pointer-events-none">
@@ -51,7 +66,6 @@ const KeywordsSection: React.FC<KeywordsSectionProps> = ({
         </span>
       </h2>
 
-      {/* Current keywords */}
       {keywords.length > 0 ? (
         <p className="mb-2">
           Current: <span className="text-gray-800">{keywords.join(', ')}</span>
@@ -64,27 +78,22 @@ const KeywordsSection: React.FC<KeywordsSectionProps> = ({
         type="text"
         placeholder="Comma-separated (e.g. travel, food)"
         value={newKeywordsInput}
-        onChange={handleInputChange} // Handle input change
+        onChange={(e) => setNewKeywordsInput(e.target.value)}
         className="border px-3 py-1 rounded w-full mb-1"
       />
-
-      {keywordError && (
-        <p className="text-red-500 text-xs mb-2">{keywordError}</p>
-      )}
-
+      {keywordError && <p className="text-red-500 text-xs mb-2">{keywordError}</p>}
       <button
-        onClick={handleReplaceKeywords} // Function to handle replacing keywords
+        onClick={handleReplaceKeywords}
         disabled={!!keywordError}
         className={`px-4 py-1 rounded text-white ${
-          keywordError
-            ? 'bg-purple-300 cursor-not-allowed'
-            : 'bg-purple-500 hover:bg-purple-600'
+          keywordError ? 'bg-purple-300 cursor-not-allowed' : 'bg-purple-500 hover:bg-purple-600'
         }`}
       >
         Replace Keywords
       </button>
     </div>
   );
+
 };
 
 export default KeywordsSection;

@@ -6,6 +6,7 @@ interface BudgetHeaderProps {
   lastUpdated: string | null;
   elementStatus: 'public' | 'private';
   handleToggleStatus: () => void;
+  readonly?: boolean;
 }
 
 // BudgetHeader component
@@ -15,6 +16,7 @@ const BudgetHeader: React.FC<BudgetHeaderProps> = ({
   lastUpdated,
   elementStatus,
   handleToggleStatus,
+  readonly = false,
 }) => {
   return (
     <>
@@ -29,18 +31,18 @@ const BudgetHeader: React.FC<BudgetHeaderProps> = ({
       </div>
 
       {/* Toggle visibility button */}
-      <div className="mb-4">
-        <button
-          onClick={handleToggleStatus} // Function to toggle the visibility status
-          className={`w-24 px-4 py-1 rounded text-white font-semibold transition-colors duration-200 ${
-            elementStatus === 'public'
-              ? 'bg-green-500 hover:bg-green-600'
-              : 'bg-red-500 hover:bg-red-600'
-          }`}
-        >
-          {elementStatus}
-        </button>
-      </div>
+      {!readonly && (
+        <div className="mb-4">
+          <button
+            onClick={handleToggleStatus}
+            className={`w-24 px-4 py-1 rounded text-white font-semibold transition-colors duration-200 ${
+              elementStatus === 'public' ? 'bg-green-500 hover:bg-green-600' : 'bg-red-500 hover:bg-red-600'
+            }`}
+          >
+            {elementStatus}
+          </button>
+        </div>
+      )}
     </>
   );
 };
