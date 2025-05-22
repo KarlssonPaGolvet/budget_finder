@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import NavbarSignedIn from '@/components/NavbarSignedIn';
+import Navbar from '@/components/Navbar';
 import BudgetHeader from '@/components/budget/BudgetHeader';
 import AmountSection from '@/components/budget/AmountSection';
 import ExpenditureSection from '@/components/budget/ExpenditureSection';
@@ -337,7 +337,8 @@ export default function BudgetPage() {
 
   return (
     <div className="min-h-screen flex flex-col items-center bg-gray-50">
-      <NavbarSignedIn />
+      {/* Navigation bar */}
+      <Navbar />
 
       {/* Display loading message while fetching data */}
       {loading ? (

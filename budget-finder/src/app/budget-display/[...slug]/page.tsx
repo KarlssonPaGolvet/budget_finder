@@ -10,7 +10,6 @@ import IncomeSection from '@/components/budget/IncomeSection';
 import ExpenditureSection from '@/components/budget/ExpenditureSection';
 import KeywordsSection from '@/components/budget/KeywordsSection';
 import ReviewSection from '@/components/budget/ReviewSection';
-import NavbarSignedIn from '@/components/NavbarSignedIn';
 import {
   getUserData,
   getPublicBudgetOwner,
@@ -246,8 +245,8 @@ export default function PublicBudgetDisplay() {
 
   return (
     <div className="min-h-screen flex flex-col items-center bg-gray-50">
-      {/* Show appropriate navbar depending on sign-in status */}
-      {isSignedIn ? <NavbarSignedIn /> : <Navbar />}
+      {/* Navigation bar */}
+      <Navbar />
 
       {/* Show loading message until data is fetched */}
       {loading ? (

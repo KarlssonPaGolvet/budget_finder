@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import NavbarSignedIn from '@/components/NavbarSignedIn';
+import Navbar from '@/components/Navbar';
 import { 
   createBudget, 
   getBudgets, 
@@ -129,8 +129,8 @@ export default function BudgetsPage() {
 
   return (
     <div className="min-h-screen flex flex-col items-center bg-gray-50">
-      {/* Always show the signed-in navbar */}
-      <NavbarSignedIn />
+      {/* Navigation bar */}
+      <Navbar />
 
       <div className="max-w-xl w-full mt-20 px-4">
         {/* Page title */}

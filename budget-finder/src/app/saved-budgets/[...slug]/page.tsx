@@ -8,7 +8,7 @@ import AmountSection from '@/components/budget/AmountSection';
 import IncomeSection from '@/components/budget/IncomeSection';
 import ExpenditureSection from '@/components/budget/ExpenditureSection';
 import KeywordsSection from '@/components/budget/KeywordsSection';
-import NavbarSignedIn from '@/components/NavbarSignedIn';
+import Navbar from '@/components/Navbar';
 import { getSavedBudget } from '@/utils/api';
 
 export default function SavedBudgetPage() {
@@ -54,7 +54,8 @@ export default function SavedBudgetPage() {
 
   return (
     <div className="min-h-screen flex flex-col items-center bg-gray-50">
-      <NavbarSignedIn />
+      {/* Navigation bar */}      
+      <Navbar />
 
       <div className="max-w-xl w-full mt-20 px-4 text-gray-700">
         {loading ? (

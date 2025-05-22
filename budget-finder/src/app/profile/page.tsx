@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import NavbarSignedIn from '@/components/NavbarSignedIn';
+import Navbar from '@/components/Navbar';
 import { signOut, getUserData, updatePassword, updateUsername } from '@/utils/api';
 
 // ProfilePage displays the user's information and allows the user to update username, password, or sign out
@@ -122,8 +122,8 @@ export default function ProfilePage() {
 
   return (
     <div className="min-h-screen flex flex-col items-center bg-gray-50">
-      {/* Navbar shown only when user is signed in */}
-      <NavbarSignedIn />
+      {/* Navigation bar */}
+      <Navbar />
 
       {/* Main profile card */}
       <div className="w-full max-w-md mt-10 bg-white p-6 rounded-lg shadow">

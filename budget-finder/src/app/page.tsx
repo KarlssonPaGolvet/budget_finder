@@ -36,8 +36,8 @@ export default function Home() {
 
   return (
     <main className="min-h-screen bg-gray-50 flex flex-col">
-      {/* Show different navigation bars based on whether user is signed in or not */}
-      {isSignedIn ? <NavbarSignedIn /> : <Navbar />}
+      {/* Navigation bar */}
+      <Navbar />
 
       {/* Main section */}
       <section className="flex-1 flex flex-col justify-center items-center text-center px-6">

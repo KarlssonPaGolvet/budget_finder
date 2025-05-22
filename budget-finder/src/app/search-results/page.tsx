@@ -8,7 +8,6 @@ import {
 } from '@/utils/api';
 import type { SearchBudgetResult } from '@/utils/api';
 import Navbar from '@/components/Navbar';
-import NavbarSignedIn from '@/components/NavbarSignedIn';
 
 // Extend SearchBudgetResult to include owner's username and email for enriched display
 interface EnrichedResult extends SearchBudgetResult {
@@ -83,10 +82,8 @@ export default function SearchResultsPage() {
 
   return (
     <div className="min-h-screen bg-gray-50 flex flex-col">
-      {/* Navbar changes based on whether user is signed in */}
-      <div className="w-full shadow bg-white z-10">
-        {isSignedIn ? <NavbarSignedIn /> : <Navbar />}
-      </div>
+      {/* Navigation bar */}
+      <Navbar />
 
       {/* Main content */}
       <main className="flex-1 px-6 py-12 text-center">
