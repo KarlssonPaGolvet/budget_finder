@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import NavbarSignedIn from '@/components/NavbarSignedIn';
-import { deleteUser, getUserData, updatePassword, updateUsername } from '@/utils/api';
+import { signOut, getUserData, updatePassword, updateUsername } from '@/utils/api';
 
 // ProfilePage displays the user's information and allows the user to update username, password, or sign out
 export default function ProfilePage() {
@@ -42,7 +42,7 @@ export default function ProfilePage() {
   }, []);
 
   // Handles sign-out logic
-  const signOut = async () => {
+  const handleSignOut = async () => {
     setError('');
     setSuccess('');
     if (!token) {
@@ -51,7 +51,7 @@ export default function ProfilePage() {
     }
 
     try {
-      await deleteUser(token);
+      await signOut(token);
       sessionStorage.removeItem('token');
       router.push('/signin'); // Redirect to sign-in
     } catch (err: any) {
@@ -186,7 +186,7 @@ export default function ProfilePage() {
 
         {/* Sign out button */}
         <button
-          onClick={signOut}
+          onClick={handleSignOut}
           className="bg-red-600 text-white font-semibold py-2 px-6 rounded-lg w-full hover:bg-red-700"
         >
           Sign Out

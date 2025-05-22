@@ -3,14 +3,14 @@
 import React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { deleteUser } from '@/utils/api';
+import { signOut } from '@/utils/api';
 
 // NavbarSignedIn component displays a header with navigation links and a sign-out button for logged-in users
 export default function NavbarSignedIn() {
     const router = useRouter(); // Router for client-side navigation
 
     // Handles sign-out logic
-    const signOut = async () => {
+    const handleSignOut = async () => {
         const token = sessionStorage.getItem('token');
         if (!token) {
             alert('No user is logged in.');
@@ -19,7 +19,7 @@ export default function NavbarSignedIn() {
 
         try {
             // Call backend to delete session, then clear sessionStorage and redirect to sign-in page
-            await deleteUser(token);
+            await signOut(token);
             sessionStorage.removeItem('token');
             router.push('/signin');
         } catch (err: any) {
@@ -50,7 +50,7 @@ export default function NavbarSignedIn() {
                 
                 {/* Sign out button triggers signOut handler */}
                 <button
-                    onClick={signOut}
+                    onClick={handleSignOut}
                     className="text-gray-700 hover:text-yellow-400"
                 >
                     Sign out
