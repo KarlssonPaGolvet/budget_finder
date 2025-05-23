@@ -467,3 +467,32 @@ export const deleteSavedBudget = (
     original_budget_name,
     original_owner_email,
   });
+
+  // === SAVE BUDGET ENDPOINT ===
+
+/** Saves a new budget from a snapshot */
+export const saveFromSnapshot = (
+  token: string,
+  new_name: string,
+  snapshot: {
+    budget_name: string;
+    amount: number;
+    keywords: string[];
+    elements: {
+      name: string;
+      amount: number;
+      path: string;
+      parent_path: string | null;
+      status: 'public' | 'private';
+    }[];
+    income_sources: {
+      path: string;
+      source_name: string;
+      amount: number;
+    }[];
+  }
+) =>
+  request<{ message: string }>('/save_from_snapshot', 'POST', token, {
+    new_name,
+    snapshot,
+  });

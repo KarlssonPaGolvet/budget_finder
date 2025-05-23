@@ -62,9 +62,10 @@ def sign_up_route():
         400 Bad Request: If any required field is missing.
         409 Conflict: If the email or username already exists.
     """
-    email = request.get_json().get('email')
-    username = request.get_json().get('username')
-    password = request.get_json().get('password')
+    data = request.get_json()
+    email = data.get('email')
+    username = data.get('username')
+    password = data.get('password')
     if not email or not username or not password:
         return jsonify({'error': "Missing email, username or password"}), 400
 
@@ -87,8 +88,9 @@ def sign_in_route():
         400 Bad Request: If any required field is missing.
         401 Unauthorized: If the credentials are invalid.
     """
-    email = request.get_json().get('email')
-    password = request.get_json().get('password')
+    data = request.get_json()
+    email = data.get('email')
+    password = data.get('password')
     if not email or not password:
         return jsonify({'error': "Missing email or password"}), 400
 
@@ -180,8 +182,9 @@ def update_password_route(email):
         401 Unauthorized: If the token is invalid.
         404 Not Found: If the user does not exist.
     """
-    new_password = request.get_json().get('new_password')
-    old_password = request.get_json().get('old_password')
+    data = request.get_json()
+    new_password = data.get('new_password')
+    old_password = data.get('old_password')
     if not new_password:
         return jsonify({'error': "New password is required"}), 400
     if not old_password:
@@ -275,11 +278,12 @@ def create_budget_element_route(email):
         401 Unauthorized: If the token is invalid.
         404 Not Found: If the specified budget does not exist.
     """
-    budget_name = request.get_json().get('budget_name')
-    element_name = request.get_json().get('element_name')
-    amount = request.get_json().get('amount')
-    path = request.get_json().get('path')
-    parent_path = request.get_json().get('parent_path')
+    data = request.get_json()
+    budget_name = data.get('budget_name')
+    element_name = data.get('element_name')
+    amount = data.get('amount')
+    path = data.get('path')
+    parent_path = data.get('parent_path')
     if not budget_name or not element_name or amount is None or not path:
         return jsonify({'error': "Missing required fields"}), 400
 
@@ -311,9 +315,10 @@ def get_elements_by_parent_route(requester_email):
         401 Unauthorized: If the token is invalid.
         404 Not Found: If the specified budget does not exist.
     """
-    budget_name = request.get_json().get('budget_name')
-    parent_path = request.get_json().get('parent_path')
-    owner_email = request.get_json().get('owner_email')
+    data = request.get_json()
+    budget_name = data.get('budget_name')
+    parent_path = data.get('parent_path')
+    owner_email = data.get('owner_email')
     if not budget_name or parent_path is None or not owner_email:
         return jsonify({'error': "Missing budget name, parent path, or owner email"}), 400
 
@@ -340,8 +345,9 @@ def delete_budget_element_route(email):
         401 Unauthorized: If the token is invalid.
         404 Not Found: If the specified budget or element does not exist.
     """
-    path = request.get_json().get('path')
-    budget_name = request.get_json().get('budget_name')
+    data = request.get_json()
+    path = data.get('path')
+    budget_name = data.get('budget_name')
     if not path or not budget_name:
         return jsonify({'error': "Missing element path or budget name"}), 400
 
@@ -370,9 +376,10 @@ def update_budget_element_amount_route(email):
         401 Unauthorized: If the token is invalid.
         404 Not Found: If the specified budget or element does not exist.
     """
-    budget_name = request.get_json().get('budget_name')
-    path = request.get_json().get('path')
-    new_amount = request.get_json().get('new_amount')
+    data = request.get_json()
+    budget_name = data.get('budget_name')
+    path = data.get('path')
+    new_amount = data.get('new_amount')
     if not budget_name or not path or new_amount is None:
         return jsonify({'error': "Missing budget name, element path or new amount"}), 400
 
@@ -402,9 +409,10 @@ def get_budget_element_amount_route(requester_email):
         401 Unauthorized: If the token is invalid.
         404 Not Found: If the budget or element does not exist.
     """
-    budget_name = request.get_json().get('budget_name')
-    path = request.get_json().get('path')
-    owner_email = request.get_json().get('owner_email')
+    data = request.get_json()
+    budget_name = data.get('budget_name')
+    path = data.get('path')
+    owner_email = data.get('owner_email')
     if not budget_name or not path or not owner_email:
         return jsonify({'error': "Missing required fields"}), 400
 
@@ -430,8 +438,9 @@ def replace_keywords_route(email):
         401 Unauthorized: If the token is invalid.
         404 Not Found: If the specified budget does not exist.
     """
-    budget_name = request.get_json().get('budget_name')
-    keywords = request.get_json().get('keywords')
+    data = request.get_json()
+    budget_name = data.get('budget_name')
+    keywords = data.get('keywords')
     if not budget_name or not isinstance(keywords, list):
         return jsonify({'error': "Missing budget name or keywords"}), 400
 
@@ -465,8 +474,9 @@ def get_keywords_route(requester_email):
         401 Unauthorized: If the token is invalid.
         404 Not Found: If the budget does not exist.
     """
-    budget_name = request.get_json().get('budget_name')
-    owner_email = request.get_json().get('owner_email')
+    data = request.get_json()
+    budget_name = data.get('budget_name')
+    owner_email = data.get('owner_email')
     if not budget_name or not owner_email:
         return jsonify({'error': "Missing budget name or owner email"}), 400
 
@@ -488,8 +498,9 @@ def update_budget_status_route(email):
         401 Unauthorized: If the token is invalid.
         404 Not Found: If the specified budget does not exist.
     """
-    budget_name = request.get_json().get('budget_name')
-    new_status = request.get_json().get('status')
+    data = request.get_json()
+    budget_name = data.get('budget_name')
+    new_status = data.get('status')
     if not budget_name or new_status not in ['public', 'private']:
         return jsonify({'error': "Missing budget name or invalid status"}), 400
 
@@ -545,8 +556,9 @@ def get_budget_element_status_route(email):
         401 Unauthorized: If the token is invalid.
         404 Not Found: If the budget or element does not exist.
     """
-    budget_name = request.get_json().get('budget_name')
-    path = request.get_json().get('path')
+    data = request.get_json()
+    budget_name = data.get('budget_name')
+    path = data.get('path')
     if not budget_name or not path:
         return jsonify({'error': "Missing budget name or element path"}), 400
 
@@ -573,9 +585,10 @@ def update_budget_element_status_route(email):
         401 Unauthorized: If the token is invalid.
         404 Not Found: If the specified budget or element does not exist.
     """
-    budget_name = request.get_json().get('budget_name')
-    path = request.get_json().get('path')
-    new_status = request.get_json().get('status')
+    data = request.get_json()
+    budget_name = data.get('budget_name')
+    path = data.get('path')
+    new_status = data.get('status')
     if not budget_name or not path or new_status not in ['public', 'private']:
         return jsonify({'error': "Missing budget name, path or invalid status"}), 400
 
@@ -626,10 +639,11 @@ def add_income_source_route(email):
         401 Unauthorized: If the token is invalid.
         404 Not Found: If the budget or element does not exist.
     """
-    budget_name = request.get_json().get('budget_name')
-    path = request.get_json().get('path')
-    source_name = request.get_json().get('source_name')
-    amount = request.get_json().get('amount')
+    data = request.get_json()
+    budget_name = data.get('budget_name')
+    path = data.get('path')
+    source_name = data.get('source_name')
+    amount = data.get('amount')
     if not budget_name or not path or not source_name or amount is None:
         return jsonify({'error': "Missing required fields"}), 400
     
@@ -657,9 +671,10 @@ def get_income_sources_route(requester_email):
         401 Unauthorized: If the token is invalid.
         404 Not Found: If the budget or element does not exist.
     """
-    budget_name = request.get_json().get('budget_name')
-    path = request.get_json().get('path')
-    owner_email = request.get_json().get('owner_email')
+    data = request.get_json()
+    budget_name = data.get('budget_name')
+    path = data.get('path')
+    owner_email = data.get('owner_email')
     if not budget_name or not path or not owner_email:
         return jsonify({'error': "Missing required fields"}), 400
 
@@ -683,9 +698,10 @@ def delete_income_source_route(email):
         401 Unauthorized: If the token is invalid.
         404 Not Found: If the budget or income source does not exist.
     """
-    budget_name = request.get_json().get('budget_name')
-    path = request.get_json().get('path')
-    source_name = request.get_json().get('source_name')
+    data = request.get_json()
+    budget_name = data.get('budget_name')
+    path = data.get('path')
+    source_name = data.get('source_name')
     if not budget_name or not path or not source_name:
         return jsonify({'error': "Missing required fields"}), 400
 
@@ -749,8 +765,9 @@ def get_public_budget_data_route():
         400 Bad Request: If required fields are missing.
         403 Forbidden: If the budget is not public or the user does not have access.
     """
-    budget_name = request.get_json().get('budget_name')
-    path = request.get_json().get('path')
+    data = request.get_json()
+    budget_name = data.get('budget_name')
+    path = data.get('path')
     if not budget_name or not path:
         return jsonify({'error': "Missing budget name or path"}), 400
 
@@ -788,8 +805,9 @@ def public_budget_owner_username():
         400 Bad Request: If required fields are missing.
         404 Not Found: If the budget is not found or not public.
     """
-    budget_name = request.get_json().get('budget_name')
-    owner_email = request.get_json().get('owner_email')
+    data = request.get_json()
+    budget_name = data.get('budget_name')
+    owner_email = data.get('owner_email')
 
     if not budget_name or not owner_email:
         return jsonify({'error': 'Missing budget name or owner email'}), 400
@@ -872,10 +890,11 @@ def add_review_route(reviewer_email):
         400 Bad Request: If token or required fields are missing.
         401 Unauthorized: If the token is invalid.
     """
-    budget_name = request.get_json().get('budget_name')
-    owner_email = request.get_json().get('owner_email')
-    rating = request.get_json().get('rating')
-    text = request.get_json().get('text')
+    data = request.get_json()
+    budget_name = data.get('budget_name')
+    owner_email = data.get('owner_email')
+    rating = data.get('rating')
+    text = data.get('text')
     if not budget_name or not owner_email or rating is None or text is None:
         return jsonify({'error': "Missing required fields"}), 400
 
@@ -902,8 +921,9 @@ def delete_review_route(reviewer_email):
         401 Unauthorized: If the token is invalid.
         403 Forbidden: If the user is not authorized to delete this review.
     """
-    budget_name = request.get_json().get('budget_name')
-    owner_email = request.get_json().get('owner_email')
+    data = request.get_json()
+    budget_name = data.get('budget_name')
+    owner_email = data.get('owner_email')
     if not budget_name or not owner_email:
         return jsonify({'error': "Missing required fields"}), 400
 
@@ -981,8 +1001,9 @@ def save_budget_route(email):
         401 Unauthorized: If the token is invalid.
         404 Not Found: If the budget does not exist or is not public.
     """
-    budget_name = request.get_json().get('budget_name')
-    owner_email = request.get_json().get('owner_email')
+    data = request.get_json()
+    budget_name = data.get('budget_name')
+    owner_email = data.get('owner_email')
     if not budget_name or not owner_email:
         return jsonify({'error': "Missing token or budget info"}), 400
 
@@ -1054,8 +1075,9 @@ def delete_saved_budget_route(email):
         401 Unauthorized: If the token is invalid.
         404 Not Found: If the saved budget does not exist.
     """
-    original_owner_email = request.get_json().get('original_owner_email')
-    original_budget_name = request.get_json().get('original_budget_name')
+    data = request.get_json()
+    original_owner_email = data.get('original_owner_email')
+    original_budget_name = data.get('original_budget_name')
 
     if not original_owner_email or not original_budget_name:
         return jsonify({'error': "Missing token or budget info"}), 400
@@ -1079,6 +1101,63 @@ def handle_join_budget(data):
     if budget_name and owner_email:
         room = f'{owner_email}:{budget_name}'
         join_room(room)
+
+@app.route('/api/save_from_snapshot', methods=['POST'])
+@check_required_token
+def save_from_snapshot(email):
+    """
+    Saves a new budget from a snapshot.
+    Requires:
+        'Authorization' header with a valid token.
+        JSON body with:
+            - 'new_name': Name of the new budget.
+            - 'snapshot': The snapshot data to save.
+    Returns:
+        200 OK: If the budget was saved successfully.
+        400 Bad Request: If token or required fields are missing.
+        401 Unauthorized: If the token is invalid.
+        500 Internal Server Error: If there was an error creating the budget.
+    """
+    data = request.get_json()
+    new_name = data.get('new_name')
+    snapshot = data.get('snapshot')
+
+    if not new_name or not snapshot:
+        return jsonify({'error': "Missing required data"}), 400
+
+    try:
+        create_budget(email, new_name) # Create the new budget
+    except Exception as e:
+        print("Error creating budget:", e)
+        return jsonify({'error': "Budget with this name already exist"}), 500
+
+    try:
+        # Set the root amount and keywords
+        update_budget_element_amount_db(email, new_name, new_name, snapshot['amount'])
+        replace_keywords(email, new_name, snapshot.get('keywords', []))
+
+        # Add elements
+        for el in snapshot.get('elements', []):
+            if el['path'] == snapshot['budget_name']:
+                continue  # Skip root element
+            new_path = el['path'].replace(snapshot['budget_name'], new_name, 1)
+            new_parent_path = el['parent_path'].replace(snapshot['budget_name'], new_name, 1) if el['parent_path'] else None
+            insert_budget_element(email, new_name, el['name'], el['amount'], new_path, new_parent_path)
+            update_budget_element_status(email, new_name, new_path, 'private')
+
+        # Add income sources
+        for inc in snapshot.get('income_sources', []):
+            new_path = inc['path'].replace(snapshot['budget_name'], new_name, 1)
+            add_income_source(email, new_name, new_path, inc['source_name'], inc['amount'])
+
+        # Update last modified
+        update_budget_last_updated(email, new_name)
+
+        return jsonify({'message': "Budget saved successfully"}), 200
+
+    except Exception as e:
+        print('Error saving from snapshot:', e)
+        return jsonify({'error': "Server error while saving budget"}), 500
 
 if __name__ == '__main__':
     init_db()

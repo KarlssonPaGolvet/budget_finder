@@ -265,6 +265,7 @@ def delete_budget_and_elements(email, budget_name):
     """
     with sqlite3.connect(DATABASE) as db:
         cursor = db.cursor()
+        cursor.execute("DELETE FROM income_sources WHERE user_email = ? AND budget_name = ?", (email, budget_name))
         cursor.execute("DELETE FROM budget_elements WHERE user_email = ? AND budget_name = ?", (email, budget_name))
         cursor.execute("DELETE FROM budgets WHERE user_email = ? AND name = ?", (email, budget_name))
         db.commit()

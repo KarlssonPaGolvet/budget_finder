@@ -10,6 +10,8 @@ import {
   getBudgetStatus,
   getSavedBudgets,
   deleteSavedBudget,
+  saveFromSnapshot,
+  getSavedBudget,
  } from '@/utils/api';
 
 // Defines the shape of a budget object with its name and status
@@ -31,6 +33,14 @@ export default function BudgetsPage() {
   const [loading, setLoading] = useState(true);
   // State to hold saved budgets 
   const [savedBudgets, setSavedBudgets] = useState<any[]>([]);
+
+  const [showSaveModal, setShowSaveModal] = useState(false);
+  const [newBudgetName, setNewBudgetName] = useState('');
+  const [budgetToCopy, setBudgetToCopy] = useState<any | null>(null);
+  const [refreshFlag, setRefreshFlag] = useState(0);
+  const [modalError, setModalError] = useState<string | null>(null);
+
+
   // Next.js router hook to programmatically navigate between pages
   const router = useRouter();
 
@@ -70,7 +80,7 @@ export default function BudgetsPage() {
     };
 
     fetchUserBudgets(); // Trigger fetch on mount
-  }, []);
+  }, [refreshFlag]);
 
   // Function to handle creating a new budget
   const createNewBudget = async () => {
@@ -246,30 +256,101 @@ export default function BudgetsPage() {
                     </span>
                     <span className="ml-2 text-xs text-gray-500">(Saved: {new Date(sb.saved_at).toLocaleString()})</span>
                   </div>
-                  <button
-                    onClick={async () => {
-                      if (!confirm("Delete this saved budget?")) return;
-                      try {
-                        const token = sessionStorage.getItem('token');
-                        if (!token) return;
-                        await deleteSavedBudget(token, sb.original_budget_name, sb.original_owner_email);
-                        setSavedBudgets(savedBudgets.filter(b =>
-                          !(b.original_budget_name === sb.original_budget_name && b.original_owner_email === sb.original_owner_email)
-                        ));
-                      } catch (err) {
-                        alert("Failed to delete saved budget.");
-                      }
-                    }}
-                    className="text-red-500 hover:text-red-700 ml-4"
-                  >
-                    🗑️
-                  </button>
+                  <div className="flex gap-2 items-center">
+                    <button
+                      onClick={() => {
+                        setBudgetToCopy(sb);
+                        setShowSaveModal(true);
+                      }}
+                      className="text-blue-500 hover:text-blue-700 text-sm border border-blue-500 px-2 py-0.5 rounded"
+                      title="Copy to My Budgets"
+                    >
+                      Save
+                    </button>
+                    <button
+                      onClick={async () => {
+                        if (!confirm("Delete this saved budget?")) return;
+                        try {
+                          const token = sessionStorage.getItem('token');
+                          if (!token) return;
+                          await deleteSavedBudget(token, sb.original_budget_name, sb.original_owner_email); // Delete saved budget
+                          setSavedBudgets(savedBudgets.filter(b =>
+                            !(b.original_budget_name === sb.original_budget_name && b.original_owner_email === sb.original_owner_email) 
+                          ));
+                        } catch (err) {
+                          alert("Failed to delete saved budget.");
+                        }
+                      }}
+                      className="text-red-500 hover:text-red-700"
+                      title="Delete saved budget"
+                    >
+                      🗑️
+                    </button>
+                  </div>
                 </li>
               ))}
             </ul>
           </div>
         )}
       </div>
+      {showSaveModal && (
+        <div className="fixed inset-0 bg-opacity-30 flex items-center justify-center z-50">
+          <div className="bg-white p-6 rounded shadow-lg max-w-sm w-full">
+            <h2 className="text-lg text-gray-700 font-semibold mb-2">Save Budget As</h2>
+            <input
+              type="text"
+              className="w-full border text-gray-700 border-gray-700 rounded px-3 py-2 mb-4"
+              placeholder="Enter new budget name"
+              value={newBudgetName}
+              onChange={(e) => setNewBudgetName(e.target.value)} // Set new budget name on change
+            />
+            {modalError && (
+              <p className="text-red-500 text-sm mt-[-0.5rem] mb-3">{modalError}</p>
+            )}
+            <div className="flex justify-end gap-2">
+              <button
+                onClick={() => {
+                  setShowSaveModal(false); // Close modal
+                  setNewBudgetName(''); // Clear input
+                  setModalError(''); // Clear error
+                }}
+                className="px-4 py-2 text-gray-700 border border-gray-400 rounded hover:bg-gray-100"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={async () => {
+                  const token = sessionStorage.getItem('token'); // Get token from sessionStorage
+                  if (!token || !budgetToCopy || !newBudgetName.trim()) return;
+
+                  try {
+                    // Get the saved budget snapshot
+                    const { snapshot } = await getSavedBudget(
+                      token,
+                      budgetToCopy.original_budget_name,
+                      budgetToCopy.original_owner_email
+                    );
+
+                    await saveFromSnapshot(token, newBudgetName.trim(), snapshot); // Save the new budget
+                    setRefreshFlag(prev => prev + 1); // Trigger refresh to update budgets
+                    setShowSaveModal(false); // Close modal
+                    setNewBudgetName(''); // Clear input
+                    setBudgetToCopy(null); // Clear budget to copy
+                    setModalError(''); // Clear error
+                  } catch (err: any) {
+                    setModalError(err.message || "Failed to save budget."); // Show error if saving fails
+                  }
+
+                }}
+                className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
+              >
+                Save
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
     </div>
   );
 }
