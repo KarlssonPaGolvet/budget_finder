@@ -727,12 +727,12 @@ def search_public_budgets_by_keywords(keywords):
         cursor = db.cursor()
         placeholders = ','.join('?' for _ in keywords)
         cursor.execute(f"""
-            SELECT DISTINCT b.name, b.user_email
+            SELECT DISTINCT b.name, b.user_email, b.last_updated
             FROM budgets b
             JOIN budget_keywords k ON b.user_email = k.user_email AND b.name = k.budget_name
             WHERE b.status = 'public' AND k.keyword IN ({placeholders})
         """, keywords)
-        return [{'name': row[0], 'owner_email': row[1]} for row in cursor.fetchall()]
+        return [{'name': row[0], 'owner_email': row[1], 'last_updated': row[2]} for row in cursor.fetchall()]
 
 def get_owner_of_public_budget(budget_name):
     """
@@ -956,6 +956,25 @@ def get_specific_budget_review(owner_email, budget_name, reviewer_email):
                 'text': row[3],
             }
         return None
+
+def get_average_rating_for_budget(owner_email, budget_name):
+    """
+    Retrieves the average rating for a budget.
+    Args:
+        owner_email (str): Owner of the budget being reviewed.
+        budget_name (str): Name of the budget.
+    Returns:
+        float: The average rating for the budget, or 0 if no reviews exist.
+    """
+    with sqlite3.connect(DATABASE) as db:
+        cursor = db.cursor()
+        cursor.execute("""
+            SELECT AVG(rating)
+            FROM budget_reviews
+            WHERE owner_email = ? AND budget_name = ?
+        """, (owner_email, budget_name))
+        result = cursor.fetchone()
+        return result[0] if result and result[0] is not None else 0
 
 def get_root_public_element_and_income(owner_email, budget_name):
     """

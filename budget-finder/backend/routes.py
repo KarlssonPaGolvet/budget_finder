@@ -985,6 +985,27 @@ def get_review_route(reviewer_email):
 
     return jsonify({'error': "Review not found"}), 404
 
+@app.route('/api/get_average_rating', methods=['GET'])
+def get_average_rating():
+    """
+    Retrieves the average rating for a specific budget.
+    Requires:
+        Query parameters:
+            - 'budget_name': Name of the budget.
+            - 'owner_email': Email of the budget owner.
+    Returns:
+        200 OK: The average rating.
+        400 Bad Request: If required parameters are missing.
+        404 Not Found: If the budget does not exist or is not public.
+    """
+    budget_name = request.args.get('budget_name')
+    owner_email = request.args.get('owner_email')
+    if not budget_name or not owner_email:
+        return jsonify({'error': "Missing budget name or owner email"}), 400
+
+    rating = get_average_rating_for_budget(owner_email, budget_name)
+    return jsonify({'average_rating': rating}), 200
+
 @app.route('/api/save_budget', methods=['POST'])
 @check_required_token
 def save_budget_route(email):

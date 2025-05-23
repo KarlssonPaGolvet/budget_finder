@@ -319,6 +319,7 @@ export const deleteIncomeSource = (
 export interface SearchBudgetResult {
   name: string;
   owner_email: string;
+  last_updated: string;
 }
 
 /** Searches for budgets by keywords */
@@ -419,6 +420,15 @@ export const getMyReview = (
     rating: number;
     text: string;
   } }>(`/get_review?${query}`, 'GET', token);
+};
+
+/** Retrieves the average rating of a public budget */
+export const getAverageRating = (
+  budget_name: string,
+  owner_email: string
+) => {
+  const query = new URLSearchParams({ budget_name, owner_email }).toString();
+  return request<{ average_rating: number }>(`/get_average_rating?${query}`, 'GET');
 };
 
 // === PUBLIC BUDGET MANAGEMENT ENDPOINTS ===

@@ -4,7 +4,8 @@ import { useSearchParams, useRouter } from 'next/navigation';
 import React, { useEffect, useState } from 'react';
 import {
   searchBudgetsByKeywords,
-  getPublicBudgetOwnerUsername
+  getPublicBudgetOwnerUsername, 
+  getAverageRating,
 } from '@/utils/api';
 import type { SearchBudgetResult } from '@/utils/api';
 import Navbar from '@/components/Navbar';
@@ -13,6 +14,8 @@ import Navbar from '@/components/Navbar';
 interface EnrichedResult extends SearchBudgetResult {
   ownerUsername?: string;  // Username of budget owner, optional
   owner_email: string;     // Owner's email, required for navigation
+  averageRating?: number;  // Average rating of the budget, optional
+  last_updated: string;    // Last updated date
 }
 
 export default function SearchResultsPage() {
@@ -28,6 +31,8 @@ export default function SearchResultsPage() {
   const [results, setResults] = useState<EnrichedResult[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true); // Loading flag to show searching message
+  const [sortMode, setSortMode] = useState<'last_updated' | 'rating_low' | 'rating_high'>('last_updated');
+
 
   // Effect triggered when search query changes
   useEffect(() => {
@@ -53,19 +58,37 @@ export default function SearchResultsPage() {
         // For each budget found, fetch the owner's username to enrich display
         for (const budget of res.budgets) {
           try {
-            // Get username of budget owner using budget name and owner email
-            const { username } = await getPublicBudgetOwnerUsername(budget.name, budget.owner_email);
+            const [{ username }, { average_rating }] = await Promise.all([
+              getPublicBudgetOwnerUsername(budget.name, budget.owner_email),
+              getAverageRating(budget.name, budget.owner_email)
+            ]);
             enrichedResults.push({
               ...budget,
               ownerUsername: username, // Add username to the budget object
+              averageRating: average_rating,  // Add average rating to the budget object
+              last_updated: budget.last_updated
             });
           } catch {
             // If fetching username fails, skip enriching that budget
           }
         }
 
+        // Sort results according to selected sort mode
+        const sortedResults = [...enrichedResults].sort((a, b) => {
+          if (sortMode === 'last_updated') {
+            return new Date(b.last_updated!).getTime() - new Date(a.last_updated!).getTime();
+          }
+          if (sortMode === 'rating_high') {
+            return (b.averageRating || 0) - (a.averageRating || 0);
+          }
+          if (sortMode === 'rating_low') {
+            return (a.averageRating || 0) - (b.averageRating || 0);
+          }
+          return 0;
+        });
+
         // Update state with enriched search results
-        setResults(enrichedResults);
+        setResults(sortedResults);
         setLoading(false);  // End loading indicator
       })
       .catch((err) => {
@@ -73,7 +96,7 @@ export default function SearchResultsPage() {
         setError(err.message || 'Search failed.');
         setLoading(false);  // End loading even on error
       });
-  }, [query]);
+  }, [query, sortMode]);
 
   // Handler to open a selected budget page with owner email in URL params
   const handleOpenBudget = (budget: EnrichedResult) => {
@@ -96,6 +119,20 @@ export default function SearchResultsPage() {
           </p>
         )}
 
+        <div className="mb-6 text-sm text-gray-600">
+          Sort by:{' '}
+          <select
+            value={sortMode}
+            onChange={(e) => setSortMode(e.target.value as typeof sortMode)}
+            className="border rounded px-2 py-1 ml-2"
+          >
+            <option value="last_updated">Last Updated</option>
+            <option value="rating_high">Rating: High to Low</option>
+            <option value="rating_low">Rating: Low to High</option>
+          </select>
+        </div>
+
+
         {/* Show loading message while searching */}
         {loading ? (
           <p className="text-gray-600">Searching...</p>
@@ -117,6 +154,11 @@ export default function SearchResultsPage() {
                 {/* Show owner username if available */}
                 {budget.ownerUsername && (
                   <div className="text-sm text-gray-500">by {budget.ownerUsername}</div>
+                )}
+                {typeof budget.averageRating === 'number' && (
+                  <div className="text-sm text-yellow-600">
+                    {budget.averageRating > 0 ? `⭐ ${budget.averageRating.toFixed(1)}` : 'No reviews yet'}
+                  </div>
                 )}
               </li>
             ))}
