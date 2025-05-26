@@ -9,8 +9,14 @@ interface BudgetHeaderProps {
   readonly?: boolean;
 }
 
-// BudgetHeader component
-// This component displays the budget title, last updated timestamp, and a button to toggle the visibility status of the budget.
+/**
+ * BudgetHeader component displays the budget title, last updated timestamp, and a button to toggle the visibility status of the budget.
+ * @param currentName - The name of the current budget
+ * @param lastUpdated - The timestamp of the last update, null if not available
+ * @param elementStatus - The current visibility status of the budget, either 'public' or 'private'
+ * @param handleToggleStatus - Function to handle toggling the visibility status
+ * @param readonly - Optional boolean to indicate if the header is in read-only mode 
+ */
 const BudgetHeader: React.FC<BudgetHeaderProps> = ({
   currentName,
   lastUpdated,
@@ -34,7 +40,7 @@ const BudgetHeader: React.FC<BudgetHeaderProps> = ({
       {!readonly && (
         <div className="mb-4">
           <button
-            onClick={handleToggleStatus}
+            onClick={handleToggleStatus} // Button to toggle the visibility status
             className={`w-24 px-4 py-1 rounded text-white font-semibold transition-colors duration-200 ${
               elementStatus === 'public' ? 'bg-green-500 hover:bg-green-600' : 'bg-red-500 hover:bg-red-600'
             }`}

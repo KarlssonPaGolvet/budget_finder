@@ -5,8 +5,10 @@ import { signIn } from '@/utils/api';
 import { useRouter } from 'next/navigation';
 import Navbar from '@/components/Navbar';
 
-// SignInPage component for user authentication
-// It includes a form for email and password input, error handling, and success messages
+/**
+ * SignInPage component for user authentication
+ * It includes a form for email and password input, error handling, and success messages
+ */ 
 export default function SignInPage() {
   // State variables for email and password input
   const [email, setEmail] = useState('');

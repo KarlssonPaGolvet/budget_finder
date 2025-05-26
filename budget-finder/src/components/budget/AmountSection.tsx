@@ -12,8 +12,17 @@ interface AmountSectionProps {
   isRoot?: boolean;
 }
 
-// AmountSection component
-// This component displays the budgeted amount, allows the user to update it, and shows the remaining balance.
+/**
+ * AmountSection component displays the budgeted amount, allows the user to update it, and shows the remaining balance.
+ * @param Other - The initial budgeted amount
+ * @param incomeSources - Array of income sources with their names and amounts
+ * @param elements - Array of expenditure elements with their amounts
+ * @param newTotal - The new total amount input by the user
+ * @param setNewTotal - Function to update the new total amount
+ * @param handleTotalSubmit - Function to handle the submission of the new total amount
+ * @param readonly - Optional boolean to indicate if the section is read-only
+ * @param isRoot - Optional boolean to indicate if this is the root section (used for different headings)
+ */
 const AmountSection: React.FC<AmountSectionProps> = ({
   Other,
   incomeSources,
@@ -24,13 +33,9 @@ const AmountSection: React.FC<AmountSectionProps> = ({
   readonly = false,
   isRoot = false,
 }) => {
-
-  // Calculate the total income from all sources
-  const totalIncome = incomeSources.reduce((sum, src) => sum + src.amount, 0);
-  // Calculate the total expenditure from all elements
-  const totalExpenditure = elements.reduce((sum, el) => sum + el.amount, 0);
-  // Calculate the remaining balance
-  const remaining = Other + totalIncome - totalExpenditure;
+  const totalIncome = incomeSources.reduce((sum, src) => sum + src.amount, 0); // Calculate the total income from all sources
+  const totalExpenditure = elements.reduce((sum, el) => sum + el.amount, 0); // Calculate the total expenditure from all elements 
+  const remaining = Other + totalIncome - totalExpenditure; // Calculate the remaining balance
 
   return (
     <div className="mb-4">

@@ -12,6 +12,15 @@ interface KeywordsSectionProps {
 
 // KeywordsSection component
 // This component allows the user to manage keywords associated with a budget.
+/**
+ * KeywordsSection component displays the current keywords, allows adding new keywords, and handles keyword errors.
+ * @param keywords - Array of current keywords
+ * @param newKeywordsInput - Input value for new keywords
+ * @param setNewKeywordsInput - Function to update the new keywords input value
+ * @param keywordError - Error message for the keywords input
+ * @param handleReplaceKeywords - Function to handle replacing the current keywords with the new input
+ * @param readonly - Optional boolean to indicate if the section is read-only
+ */
 const KeywordsSection: React.FC<KeywordsSectionProps> = ({
   keywords,
   newKeywordsInput,
@@ -20,22 +29,7 @@ const KeywordsSection: React.FC<KeywordsSectionProps> = ({
   handleReplaceKeywords,
   readonly = false,
 }) => {
-  // Function to handle input change
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const input = e.target.value;
-    setNewKeywordsInput(input); // Update the state with the new input
-
-    // Create an array of keywords from the input
-    const keywordArray = input
-      .split(',') // Split the input by commas
-      .map(k => k.trim()) // Remove whitespace from each keyword
-      .filter(k => k.length > 0); // Filter out empty keywords
-
-    if (keywordArray.length > 10) {
-      // Error should already be managed in parent with setKeywordError
-    }
-  };
-
+  // Render the keywords section
   return readonly ? (
     <div className="mb-6">
       <h2 className="text-xl font-semibold mb-2">Keywords</h2>
@@ -52,6 +46,7 @@ const KeywordsSection: React.FC<KeywordsSectionProps> = ({
       )}
     </div>
   ) : (
+    // Editable section for keywords
     <div className="mb-6">
       <h2 className="text-xl font-semibold mb-2 flex items-center gap-2">
         Keywords
@@ -65,7 +60,7 @@ const KeywordsSection: React.FC<KeywordsSectionProps> = ({
           </span>
         </span>
       </h2>
-
+      {/* Display current keywords or a message if none are set */}
       {keywords.length > 0 ? (
         <p className="mb-2">
           Current: <span className="text-gray-800">{keywords.join(', ')}</span>
@@ -73,17 +68,16 @@ const KeywordsSection: React.FC<KeywordsSectionProps> = ({
       ) : (
         <p className="mb-2 text-gray-500">No keywords set.</p>
       )}
-
       <input
         type="text"
         placeholder="Comma-separated (e.g. travel, food)"
         value={newKeywordsInput}
-        onChange={(e) => setNewKeywordsInput(e.target.value)}
+        onChange={(e) => setNewKeywordsInput(e.target.value)} // Function to update the new keywords input value
         className="border px-3 py-1 rounded w-full mb-1"
       />
       {keywordError && <p className="text-red-500 text-xs mb-2">{keywordError}</p>}
       <button
-        onClick={handleReplaceKeywords}
+        onClick={handleReplaceKeywords} // Function to handle replacing keywords
         disabled={!!keywordError}
         className={`px-4 py-1 rounded text-white ${
           keywordError ? 'bg-purple-300 cursor-not-allowed' : 'bg-purple-500 hover:bg-purple-600'

@@ -19,6 +19,22 @@ interface ExpenditureSectionProps {
 
 // ExpenditureSection component
 // This component allows the user to add, view, and delete expenditures.
+/**
+ * ExpenditureSection component displays a list of expenditures, allows adding new expenditures, and deleting existing ones.
+ * @param elements - Array of expenditure elements to display
+ * @param expenditure - Current expenditure input value
+ * @param setExpenditure - Function to update the expenditure input value
+ * @param amount - Current amount input value
+ * @param setAmount - Function to update the amount input value
+ * @param handleAddElement - Function to handle adding a new expenditure element
+ * @param elementError - Error message for the expenditure input
+ * @param handleDeleteElement - Function to handle deleting an expenditure element
+ * @param query - Optional query string for filtering expenditures
+ * @param ownerEmail - Optional email of the owner for filtering expenditures
+ * @param readonly - Optional boolean to indicate if the section is read-only
+ * @param basePath - Base path for the links to expenditures, either 'budget-display' or 'saved-budgets'
+ * @returns 
+ */
 const ExpenditureSection: React.FC<ExpenditureSectionProps> = ({
   elements,
   expenditure,

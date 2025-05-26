@@ -5,8 +5,10 @@ import Navbar from '@/components/Navbar';
 import { createUser } from '@/utils/api';
 import { useRouter } from 'next/navigation';
 
-// SignUpPage component for user registration
-// It includes a form for email, username, and password input, error handling, and success messages
+/**
+ * SignUpPage component for user registration
+ * It includes a form for email, username, and password input, error handling, and success messages
+ */
 export default function SignUpPage() {
   // State variables for user input
   const [email, setEmail] = useState('');

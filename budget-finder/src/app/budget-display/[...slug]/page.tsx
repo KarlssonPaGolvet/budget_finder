@@ -27,61 +27,59 @@ import {
 } from '@/utils/api';
 import { socket } from '@/utils/socket'; 
 
-
+/**
+ * PublicBudgetDisplay component displays a public budget's details.
+ * It fetches budget data based on the URL slug and owner email,
+ * allowing users to view expenditures, income sources, and reviews.
+ */
 export default function PublicBudgetDisplay() {
-  // Get URL parameters and search query params
-  const params = useParams();
-  const searchParams = useSearchParams();
-  const query = searchParams.get('q'); // Search query for navigation back
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const params = useParams(); // Get the URL parameters 
+  const searchParams = useSearchParams(); // Get the search parameters from the URL
+  const query = searchParams.get('q'); // Get the search query from the URL
+  const textareaRef = useRef<HTMLTextAreaElement>(null); // Reference for the review textarea
 
-  // Extract slug from params (can be an array or string)
-  const slug = params.slug;
-  // Ensure slug is an array for consistent processing
-  const slugArray = Array.isArray(slug) ? slug : [slug];
-  // Create full path string by joining slug parts with '/'
-  const path = `${slugArray.join('/')}`;
-  // Current budget element name is last in the slug array
-  const currentName = slugArray[slugArray.length - 1];
-  // Top-level budget name is the first in slug array
-  const budgetName = slugArray[0];
+  const slug = params.slug; // Get the slug from the URL parameters
+  const slugArray = Array.isArray(slug) ? slug : [slug]; // Ensure slug is an array
+  const path = `${slugArray.join('/')}`; // Join the slug parts to form the full path
+  const currentName = slugArray[slugArray.length - 1]; // Get the current budget element name
+  const budgetName = slugArray[0]; // Get the budget name
 
-  // Local state for user sign-in, data loading and display
-  const [isSignedIn, setIsSignedIn] = useState(false);
-  const [userEmail, setUserEmail] = useState<string | null>(null);
-  // Owner email is retrieved from the query string for public budgets
-  const ownerEmail = searchParams.get('owner_email');
-  const [creatorUsername, setCreatorUsername] = useState<string | null>(null);
-  const [keywords, setKeywords] = useState<string[]>([]);
-  const [elements, setElements] = useState<any[]>([]); // Budget expenditures/children
-  const [incomeSources, setIncomeSources] = useState<any[]>([]);
+  const [isSignedIn, setIsSignedIn] = useState(false); // User sign-in state
+  const [userEmail, setUserEmail] = useState<string | null>(null); // State for user's email
+
+  const ownerEmail = searchParams.get('owner_email'); // Get the owner email from the search parameters
+  const [creatorUsername, setCreatorUsername] = useState<string | null>(null); // Username of the budget creator
+  const [keywords, setKeywords] = useState<string[]>([]); // Keywords for the budget
+  const [elements, setElements] = useState<any[]>([]); // Budget elements (expenditures)
+  const [incomeSources, setIncomeSources] = useState<any[]>([]); // Income sources in the budget
   const [amount, setAmount] = useState<number>(0); // Budget amount (money from previously or budgeted)
+  const [lastUpdated, setLastUpdated] = useState<string | null>(null); // Last updated timestamp of the budget
+
   const [error, setError] = useState<string | null>(null); // Error message
   const [loading, setLoading] = useState(true); // Loading state
-  const [lastUpdated, setLastUpdated] = useState<string | null>(null);
 
-  // Review-related state
-  const [reviews, setReviews] = useState<any[]>([]);
-  const [newRating, setNewRating] = useState<number>(5);
-  const [newText, setNewText] = useState<string>('');
-  const [averageRating, setAverageRating] = useState<number>(0);
-  const [myReview, setMyReview] = useState<{
-    reviewer_email: string;
+  const [reviews, setReviews] = useState<any[]>([]); // Reviews for the budget
+  const [newRating, setNewRating] = useState<number>(5); // New rating for the review
+  const [newText, setNewText] = useState<string>(''); // New text for the review
+  const [averageRating, setAverageRating] = useState<number>(0); // Average rating of the budget based on reviews
+  // State for managing the user's review
+  const [myReview, setMyReview] = useState<{ 
     timestamp: string;
     rating: number;
     text: string;
   } | null>(null);
-  const [deletingReview, setDeletingReview] = useState(false);
-  const isOwner = userEmail === ownerEmail;
-  const [saving, setSaving] = useState(false);
-  const [saveSuccess, setSaveSuccess] = useState(false);
+  const [deletingReview, setDeletingReview] = useState(false); // State to track if the review is being deleted
+  const isOwner = userEmail === ownerEmail; // Check if the current user is the owner of the budget
+  const [saving, setSaving] = useState(false); // State to track if the budget is being saved
+  const [saveSuccess, setSaveSuccess] = useState(false); // State to track if the budget was saved successfully
 
   // Effect hook to load budget data on mount and when slug or ownerEmail changes
   useEffect(() => {
-    const token = sessionStorage.getItem('token');
+    const token = sessionStorage.getItem('token'); // Get the token from session storage
     setIsSignedIn(!!token);
 
     if (token) {
+      // If user is signed in, fetch their email
       getUserData(token)
         .then((res) => setUserEmail(res.email))
         .catch(() => setUserEmail(null));
@@ -89,7 +87,7 @@ export default function PublicBudgetDisplay() {
 
     if (!budgetName || !ownerEmail) return;
 
-    // First load data
+    // Fetch data for the public budget
     Promise.all([
       getLastUpdated(token, budgetName, ownerEmail),
       getBudgetElementAmount(token, budgetName, path, ownerEmail),
@@ -108,7 +106,7 @@ export default function PublicBudgetDisplay() {
         setCreatorUsername(username);
         setReviews(reviews);
         if (reviews.length > 0) {
-          const avg = reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length;
+          const avg = reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length; // Calculate average rating
           setAverageRating(avg);
         } else {
           setAverageRating(0);
@@ -121,36 +119,40 @@ export default function PublicBudgetDisplay() {
       .finally(() => setLoading(false));
 
     if (token) {
+      // If user is signed in, fetch their review for this budget
       getMyReview(token, budgetName, ownerEmail)
         .then((res) => setMyReview(res.review))
         .catch(() => setMyReview(null));
     }
 
-    // Only now set up socket
+    // Set up socket connection to listen for budget updates
     const roomId = `${ownerEmail}:${budgetName}`;
-    socket.connect();
+    socket.connect(); 
 
+    // Join the room for this budget
     socket.emit('join_budget', {
       budget_name: budgetName,
       owner_email: ownerEmail,
     });
 
-
+    // Listen for review updates and budget updates via socket
     socket.on('review_updated', async () => {
       try {
-        const updated = await getReviews(budgetName, ownerEmail);
+        const updated = await getReviews(budgetName, ownerEmail); // Fetch updated reviews
         setReviews(updated.reviews);
-        const avg = updated.reviews.reduce((sum, r) => sum + r.rating, 0) / updated.reviews.length;
+        const avg = updated.reviews.reduce((sum, r) => sum + r.rating, 0) / updated.reviews.length; // Calculate new average rating
         setAverageRating(avg);
       } catch (err) {
         console.error("Failed to refresh reviews after update");
       }
     });
 
+    // Listen for budget updates via socket
     socket.on('budget_updated', async () => {
       try {
+        // Fetch updated budget data
         const [amountData, keywordsData, elementsData, incomeData, timestampData] = await Promise.all([
-          getBudgetElementAmount(null, budgetName, path, ownerEmail),
+          getBudgetElementAmount(null, budgetName, path, ownerEmail), 
           getKeywords(null, budgetName, ownerEmail),
           getBudgetElementsByParent(null, budgetName, path, ownerEmail),
           getIncomeSources(null, budgetName, path, ownerEmail),
@@ -167,12 +169,12 @@ export default function PublicBudgetDisplay() {
     });
 
     return () => {
-      socket.emit('leave_room', roomId);
-      socket.disconnect();
+      socket.emit('leave_room', roomId); // Leave the room when component unmounts
+      socket.disconnect(); // Disconnect the socket
     };
-  }, [slug, ownerEmail]);
+  }, [slug, ownerEmail]); // Fetch budget data when slug or ownerEmail changes
 
-
+  // Effect to adjust textarea height based on content
   useEffect(() => {
     if (textareaRef.current) {
       textareaRef.current.style.height = 'auto'; // Reset height
@@ -180,52 +182,54 @@ export default function PublicBudgetDisplay() {
     }
   }, [newText]);
 
-  // Posting new review
+  // Function to handle review submission
   const handleReviewSubmit = async () => {
-    const token = sessionStorage.getItem('token');
+    const token = sessionStorage.getItem('token'); // Get the token from session storage
     if (!token || !budgetName || !ownerEmail || !newText.trim()) return;
     try {
-      await addReview(token, budgetName, ownerEmail, newRating, newText);
+      await addReview(token, budgetName, ownerEmail, newRating, newText); // Post the new review
       setNewText('');
-      const updated = await getReviews(budgetName, ownerEmail);
+      const updated = await getReviews(budgetName, ownerEmail); // Fetch updated reviews
       setReviews(updated.reviews);
-      const avg = updated.reviews.reduce((sum, r) => sum + r.rating, 0) / updated.reviews.length;
+      const avg = updated.reviews.reduce((sum, r) => sum + r.rating, 0) / updated.reviews.length; // Calculate new average rating
       setAverageRating(avg);
-      const myReview = await getMyReview(token, budgetName, ownerEmail);
+      const myReview = await getMyReview(token, budgetName, ownerEmail); // Fetch the user's review
       setMyReview(myReview.review);
     } catch (e) {
       console.error('Failed to post review', e);
     }
   };
 
+  // Function to handle saving the budget
   const handleSaveBudget = async () => {
-    const token = sessionStorage.getItem('token');
+    const token = sessionStorage.getItem('token'); // Get the token from session storage
     if (!token || !budgetName || !ownerEmail) return;
-    setSaving(true);
+    setSaving(true); // Set saving state to true
     try {
-      await savePublicBudget(token, budgetName, ownerEmail);
-      setSaveSuccess(true);
+      await savePublicBudget(token, budgetName, ownerEmail); // Save the budget to the user's account
+      setSaveSuccess(true); // Set success state to true
       setTimeout(() => setSaveSuccess(false), 3000); // Temporary success message
     } catch (e) {
       console.error("Failed to save budget", e);
       alert("Could not save budget. Please try again.");
     } finally {
-      setSaving(false);
+      setSaving(false); // Reset saving state
     }
   };
 
+  // Function to handle deleting the user's review
   const handleDeleteReview = async () => {
     if (!confirm("Are you sure you want to delete your review?")) return;
-    setDeletingReview(true);
+    setDeletingReview(true); // Set deleting state to true
     try {
-      const token = sessionStorage.getItem('token');
-      await deleteReview(token!, budgetName, ownerEmail!);
+      const token = sessionStorage.getItem('token'); // Get the token from session storage
+      await deleteReview(token!, budgetName, ownerEmail!); // Delete the user's review
       setMyReview(null);
       setNewRating(1);
       setNewText('');
-      const updated = await getReviews(budgetName, ownerEmail!);
+      const updated = await getReviews(budgetName, ownerEmail!); // Fetch updated reviews
       setReviews(updated.reviews);
-      const avg = updated.reviews.reduce((sum, r) => sum + r.rating, 0) / updated.reviews.length;
+      const avg = updated.reviews.reduce((sum, r) => sum + r.rating, 0) / updated.reviews.length; // Calculate new average rating
       setAverageRating(avg);
     } catch (err) {
       console.error(err);
@@ -234,14 +238,6 @@ export default function PublicBudgetDisplay() {
       setDeletingReview(false);
     }
   };
-
-
-  // Calculate total income by summing amounts from income sources
-  const totalIncome = incomeSources.reduce((acc, src) => acc + src.amount, 0);
-  // Calculate total expenditures by summing amounts from child elements
-  const totalExpenditures = elements.reduce((acc, el) => acc + el.amount, 0);
-  // Calculate remaining amount = budget amount + income - expenditures
-  const remainingAmount = amount + totalIncome - totalExpenditures;
 
   return (
     <div className="min-h-screen flex flex-col items-center bg-gray-50">
@@ -258,6 +254,7 @@ export default function PublicBudgetDisplay() {
             <p className="text-red-500 text-center mt-10">{error}</p>
           ) : (
             <>
+              {/* Budget header with name, last updated timestamp, and status */}
               <BudgetHeader
                 currentName={currentName}
                 lastUpdated={lastUpdated}
@@ -273,7 +270,7 @@ export default function PublicBudgetDisplay() {
                 </p>
               )}
 
-              {/* Navigation links for hierarchy navigation */}
+              {/* Navigation links for back navigation */}
               {slugArray.length > 1 ? (
                 <div className="flex justify-start gap-4 mb-4">
                   {/* Link to parent budget element */}
@@ -303,7 +300,8 @@ export default function PublicBudgetDisplay() {
                   </Link>
                 </div>
               )}
-
+              
+              {/* Keywords section */}
               <KeywordsSection
                 keywords={keywords}
                 newKeywordsInput=""
@@ -313,6 +311,7 @@ export default function PublicBudgetDisplay() {
                 readonly={true}
               />
 
+              {/* Amount section with income sources and expenditures */}
               <AmountSection
                 Other={amount}
                 incomeSources={incomeSources}
@@ -324,6 +323,7 @@ export default function PublicBudgetDisplay() {
                 isRoot={path === budgetName}
               />
 
+              {/* Income section */}
               <IncomeSection
                 incomeSources={incomeSources}
                 incomeName=""
@@ -335,6 +335,7 @@ export default function PublicBudgetDisplay() {
                 readonly={true}
               />
 
+              {/* Expenditure section */}
               <ExpenditureSection
                 elements={elements}
                 expenditure=""
@@ -357,7 +358,7 @@ export default function PublicBudgetDisplay() {
                     Attention! Only public parts of the budget will be saved. 
                   </p>
                   <button
-                    onClick={handleSaveBudget}
+                    onClick={handleSaveBudget} // Handle saving the budget
                     disabled={saving}
                     className="px-4 py-2 bg-yellow-500 text-white rounded hover:bg-yellow-600 disabled:opacity-50"
                   >

@@ -4,12 +4,13 @@ import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import Navbar from '@/components/Navbar';
-import NavbarSignedIn from '@/components/NavbarSignedIn';
 
-// Home component serves as the main page for the website
-// It displays a logo, a search bar, and a description of the website
-// On the home page, it is possible to search for budgets by keywords
-// and navigate to the search results page
+/**
+ * Home component serves as the main page for the website
+ * It displays a logo, a search bar, and a description of the website
+ * On the home page, it is possible to search for budgets by keywords
+ * and navigate to the search results page
+ */
 export default function Home() {
   const router = useRouter();
 

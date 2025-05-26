@@ -431,7 +431,7 @@ export const getAverageRating = (
   return request<{ average_rating: number }>(`/get_average_rating?${query}`, 'GET');
 };
 
-// === PUBLIC BUDGET MANAGEMENT ENDPOINTS ===
+// === SAVE BUDGET ENDPOINTS ===
 
 /** Saves a public budget */
 export const savePublicBudget = (
@@ -477,8 +477,6 @@ export const deleteSavedBudget = (
     original_budget_name,
     original_owner_email,
   });
-
-  // === SAVE BUDGET ENDPOINT ===
 
 /** Saves a new budget from a snapshot */
 export const saveFromSnapshot = (

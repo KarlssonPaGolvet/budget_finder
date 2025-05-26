@@ -29,64 +29,46 @@ import {
 } from '@/utils/api';
 import { socket } from '@/utils/socket';
 
-// This component is responsible for rendering the budget page, 
-// including the budget header, amount section, income section, expenditure section, and keywords section.
-// It fetches data from the server and manages the state of the budget page.
+/**
+ * This component is responsible for rendering the budget page, 
+ * including the budget header, amount section, income section, expenditure section, and keywords section.
+ * It fetches data from the server and manages the state of the budget page.
+ */
 export default function BudgetPage() {
-  // Extracting an array from the URL parameters
-  const { slug } = useParams();
-  // Using the useRouter hook to programmatically navigate between pages
-  const router = useRouter();
+  const { slug } = useParams(); // Extracting an array from the URL parameters
+  const router = useRouter(); // Router for navigation
 
-  // Extract the path from slug
-  const path = Array.isArray(slug) ? slug.join('/') : slug;
-  // Extract the current name from slug
-  const currentName = Array.isArray(slug) ? slug[slug.length - 1] : slug;
-  // Extract the parent path from slug
-  const parentPath = Array.isArray(slug) && slug.length > 1 ? slug.slice(0, -1).join('/') : null;
+  const path = Array.isArray(slug) ? slug.join('/') : slug; // Extract the path from slug
+  const currentName = Array.isArray(slug) ? slug[slug.length - 1] : slug; // Extract the current name from slug
+  const parentPath = Array.isArray(slug) && slug.length > 1 ? slug.slice(0, -1).join('/') : null; // Extract the parent path from slug
 
   // State variables to manage the budget data and UI
-  // The top level amount of the budget
-  const [Other, setOther] = useState<number>(0);
-  // State to manage the list of budget elements
-  const [elements, setElements] = useState<any[]>([]);
-  // State to manage a new budget element
-  const [expenditure, setExpenditure] = useState('');
-  // State to manage the amount input for a new element
-  const [amount, setAmount] = useState('');
-  // State to manage the new total amount for an element
-  const [newTotal, setNewTotal] = useState('');
-  // State to manage the keywords for the budget
-  const [keywords, setKeywords] = useState<string[]>([]);
-  // State to manage the input for new keywords
-  const [newKeywordsInput, setNewKeywordsInput] = useState('');
-  // State to manage any error messages related to keywords
-  const [keywordError, setKeywordError] = useState('');
-  // State to manage the status of the budget
-  const [budgetStatus, setBudgetStatus] = useState<'public' | 'private'>('private');
-  // State to manage the status of the budget element
-  const [elementStatus, setElementStatus] = useState<'public' | 'private'>('private');
-  // State to manage any error messages related to adding a new element
-  const [elementError, setElementError] = useState('');
-  // State to manage the loading state of the component
-  const [loading, setLoading] = useState(true);
-  // State to manage income sources for the budget element
-  const [incomeSources, setIncomeSources] = useState<{ source_name: string; amount: number }[]>([]);
-  // State to manage the name of a new income source
-  const [incomeName, setIncomeName] = useState('');
-  // State to manage the amount of a new income source
-  const [incomeAmount, setIncomeAmount] = useState('');
-  // State to manage the owner's email 
-  const [ownerEmail, setOwnerEmail] = useState('');
-  // State to manage the last updated timestamp of the budget
-  const [lastUpdated, setLastUpdated] = useState<string | null>(null);
+  const [Other, setOther] = useState<number>(0); // The top level amount of the budget
+  const [elements, setElements] = useState<any[]>([]); // State to manage the list of budget elements
+  const [expenditure, setExpenditure] = useState(''); // State to manage a new budget element
+  const [amount, setAmount] = useState(''); // State to manage the amount input for a new element
+  const [newTotal, setNewTotal] = useState(''); // State to manage the new total amount for an element
+  const [keywords, setKeywords] = useState<string[]>([]); // State to manage the keywords for the budget
+  const [newKeywordsInput, setNewKeywordsInput] = useState(''); // State to manage the input for new keywords
+  const [keywordError, setKeywordError] = useState(''); // State to manage any error messages related to keywords
+  const [budgetStatus, setBudgetStatus] = useState<'public' | 'private'>('private'); // State to manage the status of the budget
+  const [elementStatus, setElementStatus] = useState<'public' | 'private'>('private'); // State to manage the status of the budget element
+  const [elementError, setElementError] = useState(''); // State to manage any error messages related to adding a new element
+  const [incomeSources, setIncomeSources] = useState<{ source_name: string; amount: number }[]>([]); // State to manage income sources for the budget element
+  const [incomeName, setIncomeName] = useState(''); // State to manage the name of a new income source
+  const [incomeAmount, setIncomeAmount] = useState(''); // State to manage the amount of a new income source
+  const [ownerEmail, setOwnerEmail] = useState(''); // State to manage the owner's email
+  const [lastUpdated, setLastUpdated] = useState<string | null>(null); // State to manage the last updated timestamp of the budget
+
+  const [loading, setLoading] = useState(true); // State to manage the loading state of the component
+
+  const backPath = parentPath ? `/budgets/${parentPath}` : '/budgets'; // Create a back path for the back button
 
   // Fetching the budget data when the component mounts or when the slug changes
   useEffect(() => {
     // Fetching data from the server using the token stored in session storage
     const fetchData = async () => {
-      const token = sessionStorage.getItem('token'); 
-      // Check so token and slug are valid
+      const token = sessionStorage.getItem('token'); // Get the token from session storage
       if (!token || !slug || !slug[0]) return;
 
       try {
@@ -118,14 +100,13 @@ export default function BudgetPage() {
         setLoading(false); // Set loading to false after all data is fetched
       }
     };
-
-    fetchData();
+    fetchData(); // Call the fetchData function to get the budget data
   }, [slug]); // Fetch data when slug changes
 
-  // Function to update the last updated timestamp
-  const updateTimestamp = async (token: string, budgetName: string) => {
+  // Function to update the last updated timestamp of the budget
+  const handleUpdateTimestamp = async (token: string, budgetName: string) => {
     try {
-      await updateLastUpdated(token, budgetName);
+      await updateLastUpdated(token, budgetName); // Update the last updated timestamp
     } catch (err) {
       console.error('Failed to update timestamp:', err);
     }
@@ -134,14 +115,15 @@ export default function BudgetPage() {
   // Function to fetch income sources
   const fetchIncomeSources = async (token: string, email: string) => {
     try {
-      const { income_sources } = await getIncomeSources(token, slug[0], path, email);
-      setIncomeSources(income_sources); 
+      const { income_sources } = await getIncomeSources(token, slug[0], path, email); // Fetch income sources for the budget element
+      setIncomeSources(income_sources); // Set the income sources state
     } catch (err) {
       console.error(err);
     }
   };
 
   // Function to sanitize the name of the expenditure
+  // This function trims whitespace, replaces spaces with hyphens, and removes non-alphanumeric characters
   const sanitizeName = (name: string) =>
     name.trim().replace(/\s+/g, '-').replace(/[^a-zA-Z0-9\-]/g, '');
 
@@ -164,12 +146,12 @@ export default function BudgetPage() {
     const childPath = path === slug[0] ? `${slug[0]}/${trimmed}` : `${path}/${trimmed}`;
 
     try {
-      await createBudgetElement(token, slug[0], trimmed, amt, childPath, path);
-      await updateTimestamp(token, slug[0]);
-      const { last_updated } = await getLastUpdated(token, slug[0], ownerEmail);
+      await createBudgetElement(token, slug[0], trimmed, amt, childPath, path); // Create a new budget element
+      await handleUpdateTimestamp(token, slug[0]); // Update the last updated timestamp
+      const { last_updated } = await getLastUpdated(token, slug[0], ownerEmail); // Get the last updated timestamp
       setLastUpdated(last_updated);
 
-      const { elements: updatedElements } = await getBudgetElementsByParent(token, slug[0], path, ownerEmail);
+      const { elements: updatedElements } = await getBudgetElementsByParent(token, slug[0], path, ownerEmail); // Fetch the updated list of budget elements
       setElements(updatedElements);
       
       // Socket event to notify other clients about the budget update
@@ -192,9 +174,9 @@ export default function BudgetPage() {
     const parsed = parseFloat(newTotal); // Parse the new total amount
     if (!isNaN(parsed)) {
       try {
-        await updateBudgetElementAmount(token, slug[0], path, parsed);
-        await updateTimestamp(token, slug[0]);
-        const { last_updated } = await getLastUpdated(token, slug[0], ownerEmail);
+        await updateBudgetElementAmount(token, slug[0], path, parsed); // Update the budget element amount
+        await handleUpdateTimestamp(token, slug[0]); // Update the last updated timestamp
+        const { last_updated } = await getLastUpdated(token, slug[0], ownerEmail); // Get the last updated timestamp
         setLastUpdated(last_updated);
         setOther(parsed);
         setNewTotal('');
@@ -213,9 +195,9 @@ export default function BudgetPage() {
     if (!token) return;
 
     try {
-      await deleteBudgetElement(token, slug[0], childPath);
-      await updateTimestamp(token, slug[0]);
-      const { last_updated } = await getLastUpdated(token, slug[0], ownerEmail);
+      await deleteBudgetElement(token, slug[0], childPath); // Delete the budget element
+      await handleUpdateTimestamp(token, slug[0]); // Update the last updated timestamp
+      const { last_updated } = await getLastUpdated(token, slug[0], ownerEmail); // Get the last updated timestamp
       setLastUpdated(last_updated);
       setElements(elements.filter(el => el.path !== childPath));
 
@@ -244,9 +226,9 @@ export default function BudgetPage() {
     }
 
     try {
-      await replaceKeywords(token, slug[0], keywordArray);
-      await updateTimestamp(token, slug[0]);
-      const { last_updated } = await getLastUpdated(token, slug[0], ownerEmail);
+      await replaceKeywords(token, slug[0], keywordArray); // Replace the keywords for the budget
+      await handleUpdateTimestamp(token, slug[0]); // Update the last updated timestamp
+      const { last_updated } = await getLastUpdated(token, slug[0], ownerEmail); // Get the last updated timestamp
       setLastUpdated(last_updated);
       setKeywords(keywordArray);
       setNewKeywordsInput('');
@@ -269,16 +251,22 @@ export default function BudgetPage() {
     const newStatus = elementStatus === 'private' ? 'public' : 'private';
 
     try {
-      await updateBudgetElementStatus(token, slug[0], path, newStatus);
+      await updateBudgetElementStatus(token, slug[0], path, newStatus); // Update the status of the budget element
       setElementStatus(newStatus);
 
+      // Update the budget status if the current element is the top-level budget
       if (slug[0] === currentName) {
-        await updateBudgetStatus(token, slug[0], newStatus);
+        await updateBudgetStatus(token, slug[0], newStatus); // Update the status of the budget
         setBudgetStatus(newStatus);
       }
 
+      // Fetch the updated list of budget elements
       const { elements: updatedElements } = await getBudgetElementsByParent(token, slug[0], path, ownerEmail);
       setElements(updatedElements);
+
+      await handleUpdateTimestamp(token, slug[0]); // Update the last updated timestamp
+      const { last_updated } = await getLastUpdated(token, slug[0], ownerEmail); // Get the last updated timestamp
+      setLastUpdated(last_updated);
 
       // Socket event to notify other clients about the budget update
       socket.emit('budget_updated', { budget_name: slug[0], owner_email: ownerEmail });
@@ -298,11 +286,11 @@ export default function BudgetPage() {
     if (!trimmed || isNaN(amt)) return;
 
     try {
-      await addIncomeSource(token, slug[0], path, trimmed, amt);
-      await updateTimestamp(token, slug[0]);
-      const { last_updated } = await getLastUpdated(token, slug[0], ownerEmail);
+      await addIncomeSource(token, slug[0], path, trimmed, amt); // Add a new income source
+      await handleUpdateTimestamp(token, slug[0]); // Update the last updated timestamp
+      const { last_updated } = await getLastUpdated(token, slug[0], ownerEmail); // Get the last updated timestamp
       setLastUpdated(last_updated);
-      await fetchIncomeSources(token, ownerEmail);
+      await fetchIncomeSources(token, ownerEmail); // Fetch the updated list of income sources
       setIncomeName('');
       setIncomeAmount('');
 
@@ -319,11 +307,11 @@ export default function BudgetPage() {
     if (!token) return;
 
     try {
-      await deleteIncomeSource(token, slug[0], path, name);
-      await updateTimestamp(token, slug[0]);
-      const { last_updated } = await getLastUpdated(token, slug[0], ownerEmail);
+      await deleteIncomeSource(token, slug[0], path, name); // Delete the income source
+      await handleUpdateTimestamp(token, slug[0]); // Update the last updated timestamp
+      const { last_updated } = await getLastUpdated(token, slug[0], ownerEmail); // Get the last updated timestamp
       setLastUpdated(last_updated);
-      await fetchIncomeSources(token, ownerEmail);
+      await fetchIncomeSources(token, ownerEmail); // Fetch the updated list of income sources
 
       // Socket event to notify other clients about the budget update
       socket.emit('budget_updated', { budget_name: slug[0], owner_email: ownerEmail });
@@ -331,9 +319,6 @@ export default function BudgetPage() {
       console.error(err);
     }
   };
-
-  // Create a back path for the back button
-  const backPath = parentPath ? `/budgets/${parentPath}` : '/budgets';
 
   return (
     <div className="min-h-screen flex flex-col items-center bg-gray-50">

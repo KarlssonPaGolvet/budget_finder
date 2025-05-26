@@ -5,8 +5,10 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { signOut } from '@/utils/api';
 
-// Navbar component for managing navigation and sign-in state
-// Displays different links based on whether the user is signed in or not
+/**
+ * Navbar component for managing navigation and sign-in state
+ * Displays different links based on whether the user is signed in or not
+ */
 export default function Navbar() {
   // State to manage sign-in status
   const [isSignedIn, setIsSignedIn] = useState<boolean | null>(null);

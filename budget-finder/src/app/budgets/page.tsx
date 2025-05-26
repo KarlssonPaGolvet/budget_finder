@@ -20,8 +20,13 @@ interface NamedBudget {
   status: 'public' | 'private';
 }
 
+/**
+ * BudgetsPage component displays the user's budgets
+ * It allows creating, deleting, and viewing budgets.
+ * It also includes functionality to save budgets and copy them. 
+ */
 export default function BudgetsPage() {
-  // State to hold the list of budgets (name + status)
+  // State to hold the list of budgets
   const [budgets, setBudgets] = useState<NamedBudget[]>([]);
   // State to hold error messages for user feedback
   const [error, setError] = useState<string | null>(null);
@@ -34,18 +39,24 @@ export default function BudgetsPage() {
   // State to hold saved budgets 
   const [savedBudgets, setSavedBudgets] = useState<any[]>([]);
 
+  // State to control visibility of the save modal
   const [showSaveModal, setShowSaveModal] = useState(false);
-  const [newBudgetName, setNewBudgetName] = useState('');
-  const [budgetToCopy, setBudgetToCopy] = useState<any | null>(null);
-  const [refreshFlag, setRefreshFlag] = useState(0);
-  const [modalError, setModalError] = useState<string | null>(null);
+  // State to hold the name for the new budget to be saved 
+  const [newBudgetName, setNewBudgetName] = useState(''); 
+  // State to hold the budget that is being copied
+  const [budgetToCopy, setBudgetToCopy] = useState<any | null>(null); 
+  // State to trigger re-fetching of budgets when updated
+  const [refreshFlag, setRefreshFlag] = useState(0); 
+  // State to hold error messages specific to the save modal
+  const [modalError, setModalError] = useState<string | null>(null); 
 
+  // Router for navigation
+  const router = useRouter(); 
 
-  // Next.js router hook to programmatically navigate between pages
-  const router = useRouter();
-
-  // Effect to fetch user budgets on component mount
+  // Effect to fetch user's budgets when the component mounts or refreshFlag changes
   useEffect(() => {
+    setLoading(true); // Start loading state
+    // Function to fetch budgets from the API
     const fetchUserBudgets = async () => {
       const token = sessionStorage.getItem('token'); // Get user auth token from sessionStorage
       if (!token) {
@@ -61,7 +72,7 @@ export default function BudgetsPage() {
         const detailedBudgets: NamedBudget[] = await Promise.all(
           budgetNames.map(async (name) => {
             try {
-              const { status } = await getBudgetStatus(token, name);
+              const { status } = await getBudgetStatus(token, name); // Fetch budget status
               return { name, status };
             } catch {
               // Default to private if status fetching fails
@@ -70,20 +81,20 @@ export default function BudgetsPage() {
           })
         );
         setBudgets(detailedBudgets); // Update state with detailed budgets
-        const saved = await getSavedBudgets(token);
-        setSavedBudgets(saved.saved_budgets);
+        const saved = await getSavedBudgets(token); // Fetch saved budgets
+        setSavedBudgets(saved.saved_budgets); // Update state with saved budgets
       } catch (err: any) {
         setError(err.message || 'Failed to fetch budgets'); // Handle fetch error
       } finally {
-        setLoading(false); // Loading finished (success or failure)
+        setLoading(false); // Loading finished
       }
     };
 
     fetchUserBudgets(); // Trigger fetch on mount
-  }, [refreshFlag]);
+  }, [refreshFlag]); // Re-fetch budgets when refreshFlag changes
 
   // Function to handle creating a new budget
-  const createNewBudget = async () => {
+  const handleCreateNewBudget = async () => {
     // Sanitize input: trim whitespace, replace spaces with dashes, lowercase
     const sanitized = inputValue.trim().replace(/\s+/g, '-').toLowerCase();
     if (!sanitized) return; // Do nothing if input is empty after sanitizing
@@ -95,13 +106,13 @@ export default function BudgetsPage() {
     }
 
     try {
-      const token = sessionStorage.getItem('token');
+      const token = sessionStorage.getItem('token'); // Get token from sessionStorage
       if (!token) {
         setError('Authentication token is required.');
         return;
       }
 
-      await createBudget(token, sanitized); // Call API to create budget
+      await createBudget(token, sanitized); // Call API to create new budget
       const { status } = await getBudgetStatus(token, sanitized); // Fetch new budget's status
       setBudgets([...budgets, { name: sanitized, status }]); // Add new budget to state list
       setInputValue(''); // Clear input field
@@ -113,11 +124,11 @@ export default function BudgetsPage() {
   };
 
   // Function to handle deleting a budget by name
-  const deleteBudgetHandler = async (budgetName: string) => {
+  const handleDeleteBudget = async (budgetName: string) => {
     const confirmed = confirm(`Are you sure you want to delete "${budgetName}"?`); // Confirm with user
     if (confirmed) {
       try {
-        const token = sessionStorage.getItem('token');
+        const token = sessionStorage.getItem('token'); // Get token from sessionStorage
         if (!token) {
           setError('Authentication token is required.');
           return;
@@ -183,7 +194,7 @@ export default function BudgetsPage() {
                   {/* Delete button */}
                   <button
                     onClick={() => {
-                      deleteBudgetHandler(budget.name);
+                      handleDeleteBudget(budget.name);
                       setError(null); // Clear errors on new delete attempt
                     }}
                     className="text-red-500 hover:text-red-700 ml-4"
@@ -215,7 +226,7 @@ export default function BudgetsPage() {
               {/* Submit and Cancel buttons */}
               <div className="flex gap-2">
                 <button
-                  onClick={createNewBudget}
+                  onClick={handleCreateNewBudget}
                   className="bg-green-500 text-white px-4 py-2 rounded hover:bg-green-600"
                 >
                   Submit
@@ -242,10 +253,13 @@ export default function BudgetsPage() {
             </button>
           )}
         </div>
+
+        {/* Section for saved budgets */}
         {savedBudgets.length > 0 && (
           <div className="mt-10 bg-white shadow-md rounded-lg p-6">
             <h2 className="text-2xl font-bold mb-4 text-gray-700">Saved Budgets</h2>
             <ul>
+              {/* List saved budgets with options to copy or delete */}
               {savedBudgets.map((sb, i) => (
                 <li key={i} className="flex justify-between items-center py-2 border-b border-gray-200">
                   <div>
@@ -259,8 +273,8 @@ export default function BudgetsPage() {
                   <div className="flex gap-2 items-center">
                     <button
                       onClick={() => {
-                        setBudgetToCopy(sb);
-                        setShowSaveModal(true);
+                        setBudgetToCopy(sb); // Set the budget to copy
+                        setShowSaveModal(true); // Show the save modal
                       }}
                       className="text-blue-500 hover:text-blue-700 text-sm border border-blue-500 px-2 py-0.5 rounded"
                       title="Copy to My Budgets"
@@ -293,6 +307,8 @@ export default function BudgetsPage() {
           </div>
         )}
       </div>
+
+      {/* Modal for saving a budget */}
       {showSaveModal && (
         <div className="fixed inset-0 bg-opacity-30 flex items-center justify-center z-50">
           <div className="bg-white p-6 rounded shadow-lg max-w-sm w-full">
@@ -350,7 +366,6 @@ export default function BudgetsPage() {
           </div>
         </div>
       )}
-
     </div>
   );
 }

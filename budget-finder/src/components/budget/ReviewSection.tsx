@@ -1,5 +1,6 @@
 import React, { useRef, useEffect } from 'react';
 
+// Interface definitions for a review
 interface Review {
   reviewer: string;
   rating: number;
@@ -7,6 +8,7 @@ interface Review {
   timestamp: string;
 }
 
+// Interface for the user's review
 interface MyReview {
   reviewer_email: string;
   rating: number;
@@ -14,6 +16,7 @@ interface MyReview {
   timestamp: string;
 }
 
+// Props for the ReviewSection component
 interface ReviewSectionProps {
   isSignedIn: boolean;
   isOwner: boolean;
@@ -30,6 +33,23 @@ interface ReviewSectionProps {
   averageRating: number;
 }
 
+/**
+ * ReviewSection component displays user reviews for a budget item.
+ * It allows signed-in users to submit their own reviews, view existing reviews, and delete their reviews if they are the owner.
+ * @param isSignedIn - Indicates if the user is signed in
+ * @param isOwner - Indicates if the user is the owner of the budget item
+ * @param reviews - Array of existing reviews
+ * @param myReview - The user's own review, if it exists
+ * @param newRating - The rating value for the new review
+ * @param setNewRating - Function to update the new rating value
+ * @param newText - The text content for the new review
+ * @param setNewText - Function to update the new review text
+ * @param textareaRef - Reference to the textarea element for auto-resizing
+ * @param handleReviewSubmit - Function to handle submitting a new review
+ * @param handleDeleteReview - Function to handle deleting the user's review
+ * @param deletingReview - Indicates if a review is currently being deleted
+ * @param averageRating - The average rating calculated from all reviews
+ */
 export default function ReviewSection({
   isSignedIn,
   isOwner,
@@ -45,20 +65,23 @@ export default function ReviewSection({
   deletingReview,
   averageRating,
 }: ReviewSectionProps) {
+  // Effect to auto-resize the textarea based on content
   useEffect(() => {
     if (textareaRef.current) {
       textareaRef.current.style.height = 'auto';
       textareaRef.current.style.height = `${textareaRef.current.scrollHeight}px`;
     }
-  }, [newText]);
+  }, [newText]); // Re-run when newText changes to adjust textarea height
 
   return (
     <div className="mb-10">
       <h2 className="text-xl font-semibold mb-2">Reviews</h2>
+      {/* Display average rating if available */}
       <p className="mb-2 text-sm text-gray-600">
         Average rating: {averageRating.toFixed(1)} / 5
       </p>
 
+      {/* Display the user review if it exists, the user not signed in and is not the owner */}
       {isSignedIn && !isOwner && (
         <div className="mb-4">
           {myReview && (
@@ -80,6 +103,7 @@ export default function ReviewSection({
             </div>
           )}
 
+          {/* Input fields for submitting a new review */}
           <label className="block mb-1">Your rating:</label>
           <select
             className="border px-2 py-1 mb-2"
@@ -95,13 +119,13 @@ export default function ReviewSection({
           <textarea
             ref={textareaRef}
             value={newText}
-            onChange={(e) => setNewText(e.target.value)}
+            onChange={(e) => setNewText(e.target.value)} // Function to update the new review text
             className="w-full border px-2 py-1 overflow-hidden resize-none"
             style={{ minHeight: '4rem' }}
           />
           <div className="flex justify-between items-center mt-2">
             <button
-              onClick={handleReviewSubmit}
+              onClick={handleReviewSubmit} // Function to handle submitting the new review
               className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
             >
               POST
@@ -115,6 +139,7 @@ export default function ReviewSection({
         </div>
       )}
 
+      {/* Display all user reviews */}
       <h2 className="text-lg font-semibold mb-2"> All user reviews: </h2>
       {reviews.length > 0 ? (
         reviews.map((review, i) => (

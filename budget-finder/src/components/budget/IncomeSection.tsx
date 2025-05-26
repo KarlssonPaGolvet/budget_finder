@@ -18,8 +18,17 @@ interface IncomeSectionProps {
   readonly?: boolean;
 }
 
-// IncomeSection component
-// This component allows the user to add, view, and delete income sources.
+/**
+ * IncomeSection component displays a list of income sources, allows adding new income sources, and deleting existing ones.
+ * @param incomeSources - Array of income sources to display
+ * @param incomeName - Current income source name input value
+ * @param setIncomeName - Function to update the income source name input value
+ * @param incomeAmount - Current income source amount input value
+ * @param setIncomeAmount - Function to update the income source amount input value
+ * @param handleAddIncomeSource - Function to handle adding a new income source
+ * @param handleDeleteIncomeSource - Function to handle deleting an income source
+ * @param readonly - Optional boolean to indicate if the section is read-only
+ */
 const IncomeSection: React.FC<IncomeSectionProps> = ({
   incomeSources,
   incomeName,

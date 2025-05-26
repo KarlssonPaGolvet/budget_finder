@@ -3,32 +3,38 @@
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Navbar from '@/components/Navbar';
-import { signOut, getUserData, updatePassword, updateUsername } from '@/utils/api';
+import { 
+  signOut, 
+  getUserData, 
+  updatePassword, 
+  updateUsername, 
+} from '@/utils/api';
 
-// ProfilePage displays the user's information and allows the user to update username, password, or sign out
+/**
+ * ProfilePage displays the user's information and allows the user to update 
+ * username, password, or sign out 
+ */
 export default function ProfilePage() {
-  const router = useRouter();
+  const router = useRouter(); // Router for client-side navigation
 
-  // State for user and form data
-  const [token, setToken] = useState<string | null>(null);
-  const [email, setEmail] = useState<string | null>(null);
-  const [username, setUsername] = useState<string | null>(null);
-  const [newUsername, setNewUsername] = useState('');
-  const [newPassword, setNewPassword] = useState('');
-  const [oldPassword, setOldPassword] = useState('');
+  const [token, setToken] = useState<string | null>(null); // User authentication token
+  const [email, setEmail] = useState<string | null>(null); // User's email
+  const [username, setUsername] = useState<string | null>(null); // User's username
+  const [newUsername, setNewUsername] = useState(''); // New username input for updating
+  const [newPassword, setNewPassword] = useState(''); // New password input for updating
+  const [oldPassword, setOldPassword] = useState(''); // Old password input for authentication
 
-  // State for feedback messages
-  const [success, setSuccess] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null); // Success message after operations
+  const [error, setError] = useState<string | null>(null); // Error message for any issues encountered
 
   // On mount, retrieve token and fetch user data
   useEffect(() => {
     if (typeof window !== 'undefined') {
-      const storedToken = sessionStorage.getItem('token');
-      setToken(storedToken);
+      const storedToken = sessionStorage.getItem('token'); // Get token from session storage
+      setToken(storedToken); 
 
       if (storedToken) {
-        getUserData(storedToken)
+        getUserData(storedToken) // Fetch user data using the token
           .then((userData) => {
             setEmail(userData.email);
             setUsername(userData.username);
@@ -41,18 +47,18 @@ export default function ProfilePage() {
     }
   }, []);
 
-  // Handles sign-out logic
+  // Function to handle user sign out
   const handleSignOut = async () => {
     setError('');
     setSuccess('');
     if (!token) {
-      setError('No user is logged in');
+      setError('No user is logged in'); 
       return;
     }
 
     try {
-      await signOut(token);
-      sessionStorage.removeItem('token');
+      await signOut(token); // Call the signOut API function
+      sessionStorage.removeItem('token'); // Remove token from session storage
       router.push('/signin'); // Redirect to sign-in
     } catch (err: any) {
       setError(err.message);
@@ -60,8 +66,8 @@ export default function ProfilePage() {
     }
   };
 
-  // Handles username update
-  const changeUsername = async () => {
+  // Function to handle username update
+  const handleChangeUsername = async () => {
     if (!newUsername) {
       setError('Please enter a new username');
       return;
@@ -74,9 +80,8 @@ export default function ProfilePage() {
     }
 
     try {
-      await updateUsername(token, newUsername);
-      sessionStorage.setItem('userName', newUsername);
-      setUsername(newUsername);
+      await updateUsername(token, newUsername); // Call the updateUsername API function
+      setUsername(newUsername);  // Update local state with new username
       setSuccess('Username updated successfully');
       setNewUsername('');
     } catch (error) {
@@ -84,8 +89,8 @@ export default function ProfilePage() {
     }
   };
 
-  // Handles password update
-  const changePassword = async () => {
+  // Function to handle password update
+  const handleChangePassword = async () => {
     setError('');
     setSuccess('');
 
@@ -111,8 +116,8 @@ export default function ProfilePage() {
     }
 
     try {
-      await updatePassword(token, newPassword, oldPassword);
-      setSuccess('Password updated successfully');
+      await updatePassword(token, newPassword, oldPassword); // Call the updatePassword API function
+      setSuccess('Password updated successfully'); 
       setNewPassword('');
       setOldPassword('');
     } catch (error) {
@@ -150,7 +155,7 @@ export default function ProfilePage() {
             placeholder="New username"
           />
           <button
-            onClick={changeUsername}
+            onClick={handleChangeUsername}
             className="bg-yellow-400 text-white px-4 py-2 rounded hover:bg-yellow-500"
           >
             Update Username
@@ -175,7 +180,7 @@ export default function ProfilePage() {
             placeholder="Old password"
           />
           <button
-            onClick={changePassword}
+            onClick={handleChangePassword}
             className="bg-yellow-400 text-white px-4 py-2 rounded hover:bg-yellow-500"
           >
             Update Password
