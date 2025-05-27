@@ -14,7 +14,8 @@ interface ExpenditureSectionProps {
   query?: string | null;
   ownerEmail?: string | null;
   readonly?: boolean;
-  basePath: 'budget-display' | 'saved-budgets';
+  basePath: 'budget-display' | 'saved-budgets' | 'invited-budgets';
+  role?: 'viewer' | 'editor' | null;
 }
 
 // ExpenditureSection component
@@ -33,7 +34,7 @@ interface ExpenditureSectionProps {
  * @param ownerEmail - Optional email of the owner for filtering expenditures
  * @param readonly - Optional boolean to indicate if the section is read-only
  * @param basePath - Base path for the links to expenditures, either 'budget-display' or 'saved-budgets'
- * @returns 
+ * @param role - Optional role of the user, either 'viewer' or 'editor'
  */
 const ExpenditureSection: React.FC<ExpenditureSectionProps> = ({
   elements,
@@ -48,6 +49,7 @@ const ExpenditureSection: React.FC<ExpenditureSectionProps> = ({
   ownerEmail,
   readonly = false,
   basePath,
+  role = null,
 }) => {
   return (
     <div className="mb-6">
@@ -94,7 +96,14 @@ const ExpenditureSection: React.FC<ExpenditureSectionProps> = ({
             <li key={i} className="mb-2 flex justify-between items-center">
               <div>
                 {readonly ? (
-                  el.status === 'public' ? (
+                  role === 'viewer' || role === 'editor' ? (
+                    <Link
+                      href={`/invited-budgets/${el.path}?owner=${encodeURIComponent(ownerEmail || '')}&role=${role}`}
+                      className="text-blue-600 hover:underline"
+                    >
+                      {el.name} (${el.amount.toFixed(2)})
+                    </Link>
+                  ) : el.status === 'public' ? (
                     <Link
                       href={`/${basePath}/${el.path}${
                         query ? `?q=${encodeURIComponent(query)}&` : '?'
@@ -117,6 +126,7 @@ const ExpenditureSection: React.FC<ExpenditureSectionProps> = ({
                     {el.name} (${el.amount.toFixed(2)})
                   </Link>
                 )}
+
                 <span
                   className={`ml-2 text-sm font-medium ${
                     el.status === 'public' ? 'text-green-600' : 'text-red-600'

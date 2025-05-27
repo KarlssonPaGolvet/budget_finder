@@ -324,25 +324,44 @@ def get_budget_elements_by_path(requester_email, owner_email, budget_name, paren
     """
     with sqlite3.connect(DATABASE) as db:
         cursor = db.cursor()
+
+        # Get budget status
         cursor.execute("SELECT status FROM budgets WHERE user_email = ? AND name = ?", (owner_email, budget_name))
         row = cursor.fetchone()
         if not row:
             return []
-    
+
         budget_status = row[0]
 
-        if budget_status == 'public':
-            cursor.execute("""
-                SELECT name, amount, path, parent_path, status FROM budget_elements
-                WHERE user_email = ? AND budget_name = ? AND parent_path = ?
-            """, (owner_email, budget_name, parent_path))
+        # If requester is the owner
+        if requester_email == owner_email:
+            access_granted = True
         else:
-            if requester_email != owner_email:
-                return []
+            # Check if requester is a viewer
             cursor.execute("""
-                SELECT name, amount, path, parent_path, status FROM budget_elements
-                WHERE user_email = ? AND budget_name = ? AND parent_path = ?
-            """, (owner_email, budget_name, parent_path))
+                SELECT 1 FROM budget_viewers
+                WHERE budget_name = ? AND owner_email = ? AND viewer_email = ?
+            """, (budget_name, owner_email, requester_email))
+            is_viewer = cursor.fetchone() is not None
+
+            # Check if requester is an editor
+            cursor.execute("""
+                SELECT 1 FROM budget_editors
+                WHERE budget_name = ? AND owner_email = ? AND editor_email = ?
+            """, (budget_name, owner_email, requester_email))
+            is_editor = cursor.fetchone() is not None
+
+            # Grant access if public or if invited
+            access_granted = budget_status == 'public' or is_viewer or is_editor
+
+        if not access_granted:
+            return []
+
+        # Fetch all children regardless of their status (visibility will be handled in frontend)
+        cursor.execute("""
+            SELECT name, amount, path, parent_path, status FROM budget_elements
+            WHERE user_email = ? AND budget_name = ? AND parent_path = ?
+        """, (owner_email, budget_name, parent_path))
 
         return cursor.fetchall()
 
@@ -419,20 +438,39 @@ def get_budget_element_amount(requester_email, owner_email, budget_name, path):
         budget_status = row[0]
 
         if requester_email == owner_email:
+            has_access = True
+        else:
+            cursor.execute("""
+                SELECT 1 FROM budget_viewers
+                WHERE budget_name = ? AND owner_email = ? AND viewer_email = ?
+            """, (budget_name, owner_email, requester_email))
+            is_viewer = cursor.fetchone() is not None
+
+            cursor.execute("""
+                SELECT 1 FROM budget_editors
+                WHERE budget_name = ? AND owner_email = ? AND editor_email = ?
+            """, (budget_name, owner_email, requester_email))
+            is_editor = cursor.fetchone() is not None
+
+            has_access = is_viewer or is_editor
+
+            if not has_access and budget_status == 'public':
+                cursor.execute("""
+                    SELECT amount FROM budget_elements
+                    WHERE user_email = ? AND budget_name = ? AND path = ? AND status = 'public'
+                """, (owner_email, budget_name, path))
+                result = cursor.fetchone()
+                return result[0] if result else None
+
+        if has_access:
             cursor.execute("""
                 SELECT amount FROM budget_elements
                 WHERE user_email = ? AND budget_name = ? AND path = ?
             """, (owner_email, budget_name, path))
-        elif budget_status == 'public':
-            cursor.execute("""
-                SELECT amount FROM budget_elements
-                WHERE user_email = ? AND budget_name = ? AND path = ? AND status = 'public'
-            """, (owner_email, budget_name, path))
-        else:
-            return None
+            result = cursor.fetchone()
+            return result[0] if result else None
 
-        result = cursor.fetchone()
-        return result[0] if result else None
+        return None
 
 def replace_keywords(email, budget_name, new_keywords):
     """
@@ -476,15 +514,39 @@ def get_keywords(requester_email, owner_email, budget_name):
     with sqlite3.connect(DATABASE) as db:
         cursor = db.cursor()
 
+        # Fetch budget status
         cursor.execute("SELECT status FROM budgets WHERE user_email = ? AND name = ?", (owner_email, budget_name))
         row = cursor.fetchone()
         if not row:
             return []
+
         budget_status = row[0]
 
-        if requester_email != owner_email and budget_status != 'public':
+        # If requester is the owner
+        if requester_email == owner_email:
+            access_granted = True
+        else:
+            # Check if requester is a viewer
+            cursor.execute("""
+                SELECT 1 FROM budget_viewers
+                WHERE budget_name = ? AND owner_email = ? AND viewer_email = ?
+            """, (budget_name, owner_email, requester_email))
+            is_viewer = cursor.fetchone() is not None
+
+            # Check if requester is an editor
+            cursor.execute("""
+                SELECT 1 FROM budget_editors
+                WHERE budget_name = ? AND owner_email = ? AND editor_email = ?
+            """, (budget_name, owner_email, requester_email))
+            is_editor = cursor.fetchone() is not None
+
+            # Grant access if public or invited
+            access_granted = budget_status == 'public' or is_viewer or is_editor
+
+        if not access_granted:
             return []
 
+        # Fetch and return keywords
         cursor.execute("""
             SELECT keyword FROM budget_keywords
             WHERE user_email = ? AND budget_name = ?
@@ -673,28 +735,57 @@ def get_income_sources(requester_email, owner_email, budget_name, element_path):
     with sqlite3.connect(DATABASE) as db:
         cursor = db.cursor()
 
+        # Get budget status
         cursor.execute("SELECT status FROM budgets WHERE user_email = ? AND name = ?", (owner_email, budget_name))
         row = cursor.fetchone()
         if not row:
             return []
         budget_status = row[0]
-        
-        if requester_email != owner_email:
-            if budget_status != 'public':
+
+        # Allow if owner
+        if requester_email == owner_email:
+            pass
+        else:
+            # Check if requester is invited as viewer
+            cursor.execute("""
+                SELECT 1 FROM budget_viewers
+                WHERE budget_name = ? AND owner_email = ? AND viewer_email = ?
+            """, (budget_name, owner_email, requester_email))
+            is_viewer = cursor.fetchone() is not None
+
+            # Check if requester is invited as editor
+            cursor.execute("""
+                SELECT 1 FROM budget_editors
+                WHERE budget_name = ? AND owner_email = ? AND editor_email = ?
+            """, (budget_name, owner_email, requester_email))
+            is_editor = cursor.fetchone() is not None
+
+            # If not public and not invited, deny access
+            if budget_status != 'public' and not is_viewer and not is_editor:
                 return []
+
+            # If budget is public or user is invited, check element visibility
             cursor.execute("""
                 SELECT status FROM budget_elements
                 WHERE user_email = ? AND budget_name = ? AND path = ?
             """, (owner_email, budget_name, element_path))
             element = cursor.fetchone()
-            if not element or element[0] != 'public':
+
+            # If no element or element is private and user isn't invited, deny access
+            if not element:
                 return []
 
+            element_status = element[0]
+            if element_status != 'public' and not is_viewer and not is_editor:
+                return []
+
+        # Access granted, fetch income sources
         cursor.execute("""
             SELECT source_name, amount FROM income_sources
             WHERE user_email = ? AND budget_name = ? AND element_path = ?
         """, (owner_email, budget_name, element_path))
         return cursor.fetchall()
+
 
 def delete_income_source(email, budget_name, element_path, source_name):
     """
@@ -830,7 +921,7 @@ def update_budget_last_updated(email, budget_name):
 
 def get_budget_last_updated(requester_email, owner_email, budget_name):
     """
-    Retrieves the last updated timestamp of a budget, considering visibility rules.
+    Retrieves the last updated timestamp of a budget, considering visibility rules and invited access.
     Args:
         requester_email (str): The email of the user requesting the data.
         owner_email (str): The email of the budget owner.
@@ -854,10 +945,32 @@ def get_budget_last_updated(requester_email, owner_email, budget_name):
 
         last_modified, status = row
 
-        if requester_email != owner_email and status != 'public':
-            return False, "Access denied: private budget", None
+        # Owner always has access
+        if requester_email == owner_email:
+            return True, "Access granted: owner", last_modified
 
-        return True, "Access granted", last_modified
+        # Public budget
+        if status == 'public':
+            return True, "Access granted: public", last_modified
+
+        # Check if the requester is a viewer
+        cursor.execute("""
+            SELECT 1 FROM budget_viewers
+            WHERE budget_name = ? AND owner_email = ? AND viewer_email = ?
+        """, (budget_name, owner_email, requester_email))
+        is_viewer = cursor.fetchone() is not None
+
+        # Check if the requester is an editor
+        cursor.execute("""
+            SELECT 1 FROM budget_editors
+            WHERE budget_name = ? AND owner_email = ? AND editor_email = ?
+        """, (budget_name, owner_email, requester_email))
+        is_editor = cursor.fetchone() is not None
+
+        if is_viewer or is_editor:
+            return True, "Access granted: invited viewer or editor", last_modified
+
+        return False, "Access denied: private budget", None
 
 def add_budget_review(owner_email, budget_name, reviewer_email, rating, text):
     """
@@ -1268,6 +1381,9 @@ def delete_viewer(owner_email, budget_name, viewer_email):
     Returns:
         None
     """
+    print("Owner: ", owner_email)
+    print("Budget: ", budget_name)
+    print("Viewer: ", viewer_email)
     with sqlite3.connect(DATABASE) as db:
         cursor = db.cursor()
         cursor.execute("""
@@ -1318,7 +1434,7 @@ def get_budgets_for_editor(editor_email):
             SELECT owner_email, budget_name FROM budget_editors
             WHERE editor_email = ?
         """, (editor_email,))
-        return db.fetchall()
+        return cursor.fetchall()
 
 def get_editors_for_budget(owner_email, budget_name):
     """

@@ -568,6 +568,34 @@ def get_budget_element_status_route(email):
 
     return jsonify({'message': "Successfully retrieved budget element status", 'status': status}), 200
 
+@app.route('/api/get_budget_element_status_from_email', methods=['POST'])
+def get_budget_element_status_from_email_route():
+    """
+    Retrieves the visibility status (public/private) of a specific budget element.
+    Requires:
+        'Authorization' header with a valid token.
+        JSON body with:
+            - 'budget_name': Name of the budget.
+            - 'path': Path of the budget element.
+    Returns:
+        200 OK: The current visibility status of the budget element.
+        400 Bad Request: If token, budget name, or path is missing.
+        401 Unauthorized: If the token is invalid.
+        404 Not Found: If the budget or element does not exist.
+    """
+    data = request.get_json()
+    email = data.get('email')
+    budget_name = data.get('budget_name')
+    path = data.get('path')
+    if not budget_name or not path or not email:
+        return jsonify({'error': "Missing budget name or element path"}), 400
+
+    status = get_budget_element_status(email, budget_name, path)
+    if status is None:
+        return jsonify({'error': "Budget element not found"}), 404
+
+    return jsonify({'message': "Successfully retrieved budget element status", 'status': status}), 200
+
 @app.route('/api/update_budget_element_status', methods=['PUT'])
 @check_required_token
 def update_budget_element_status_route(email):
@@ -1204,6 +1232,9 @@ def add_viewer_route(email):
     if not budget_name or not viewer_email:
         return jsonify({'error': "Missing budget name or viewer email"}), 400
 
+    if get_user_by_email(viewer_email) is None:
+        return jsonify({'error': "Viewer email does not exist"}), 400
+
     try:
         add_viewer(email, budget_name, viewer_email)
         return jsonify({'message': "Viewer added successfully"}), 201
@@ -1232,6 +1263,9 @@ def add_editor_route(email):
     editor_email = data.get('editor_email')
     if not budget_name or not editor_email:
         return jsonify({'error': "Missing budget name or editor email"}), 400
+
+    if get_user_by_email(editor_email) is None:
+        return jsonify({'error': "Editor email does not exist"}), 400
 
     try:
         add_editor(email, budget_name, editor_email)
@@ -1373,6 +1407,58 @@ def delete_editor_route(email):
         return jsonify({'message': "Editor removed successfully"}), 200
     return jsonify({'error': "Editor not found"}), 404
 
+@app.route('/api/leave_viewer', methods=['DELETE'])
+@check_required_token
+def leave_viewer_route(email):
+    """
+    Deletes a viewer from a specific budget.
+    Requires:
+        'Authorization' header with a valid token.
+        JSON body with:
+            - 'budget_name': Name of the budget.
+            - 'viewer_email': Email of the viewer to remove.
+    Returns:
+        200 OK: If the viewer was removed successfully.
+        400 Bad Request: If token or required fields are missing.
+        401 Unauthorized: If the token is invalid.
+        404 Not Found: If the budget or viewer does not exist.
+    """
+    data = request.get_json()
+    budget_name = data.get('budget_name')
+    owner_email = data.get('owner_email')
+    if not budget_name or not owner_email:
+        return jsonify({'error': "Missing budget name or viewer email"}), 400
+    success = delete_viewer(owner_email, budget_name, email)
+    if success:
+        return jsonify({'message': "Viewer removed successfully"}), 200
+    return jsonify({'error': "Viewer not found"}), 404
+
+@app.route('/api/leave_editor', methods=['DELETE'])
+@check_required_token
+def leave_editor_route(email):
+    """
+    Deletes a viewer from a specific budget.
+    Requires:
+        'Authorization' header with a valid token.
+        JSON body with:
+            - 'budget_name': Name of the budget.
+            - 'viewer_email': Email of the viewer to remove.
+    Returns:
+        200 OK: If the viewer was removed successfully.
+        400 Bad Request: If token or required fields are missing.
+        401 Unauthorized: If the token is invalid.
+        404 Not Found: If the budget or viewer does not exist.
+    """
+    data = request.get_json()
+    budget_name = data.get('budget_name')
+    owner_email = data.get('owner_email')
+    if not budget_name or not owner_email:
+        return jsonify({'error': "Missing budget name or viewer email"}), 400
+    
+    success = delete_viewer(owner_email, budget_name, email)
+    if success:
+        return jsonify({'message': "Viewer removed successfully"}), 200
+    return jsonify({'error': "Viewer not found"}), 404
 
 if __name__ == '__main__':
     init_db()

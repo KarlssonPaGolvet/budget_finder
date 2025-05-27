@@ -12,6 +12,10 @@ import {
   deleteSavedBudget,
   saveFromSnapshot,
   getSavedBudget,
+  getViewerBudgets,
+  getEditorBudgets,
+  leaveAsViewer,
+  leaveAsEditor,
  } from '@/utils/api';
 
 // Defines the shape of a budget object with its name and status
@@ -50,6 +54,9 @@ export default function BudgetsPage() {
   // State to hold error messages specific to the save modal
   const [modalError, setModalError] = useState<string | null>(null); 
 
+  const [viewerBudgets, setViewerBudgets] = useState<[string, string][]>([]);
+  const [editorBudgets, setEditorBudgets] = useState<[string, string][]>([]);
+
   // Router for navigation
   const router = useRouter(); 
 
@@ -83,6 +90,11 @@ export default function BudgetsPage() {
         setBudgets(detailedBudgets); // Update state with detailed budgets
         const saved = await getSavedBudgets(token); // Fetch saved budgets
         setSavedBudgets(saved.saved_budgets); // Update state with saved budgets
+
+        const viewers = await getViewerBudgets(token);
+        const editors = await getEditorBudgets(token);
+        setViewerBudgets(viewers.budgets);
+        setEditorBudgets(editors.budgets);
       } catch (err: any) {
         setError(err.message || 'Failed to fetch budgets'); // Handle fetch error
       } finally {
@@ -142,6 +154,35 @@ export default function BudgetsPage() {
       }
     }
   };
+
+  const handleLeaveViewer = async (budgetName: string, ownerEmail: string) => {
+  const token = sessionStorage.getItem('token');
+  if (!token) return;
+
+  try {
+    await leaveAsViewer(token, budgetName, ownerEmail);
+    setViewerBudgets(viewerBudgets.filter(([name, email]) => !(name === budgetName && email === ownerEmail)));
+    setRefreshFlag(prev => prev + 1);
+  } catch (err) {
+    alert("Failed to leave viewer role.");
+    console.error(err);
+  }
+};
+
+const handleLeaveEditor = async (budgetName: string, ownerEmail: string) => {
+  const token = sessionStorage.getItem('token');
+  if (!token) return;
+
+  try {
+    await leaveAsEditor(token, budgetName, ownerEmail);
+    setEditorBudgets(editorBudgets.filter(([name, email]) => !(name === budgetName && email === ownerEmail)));
+    setRefreshFlag(prev => prev + 1);
+  } catch (err) {
+    alert("Failed to leave editor role.");
+    console.error(err);
+  }
+};
+
 
   // Function to navigate to a specific budget page when clicked
   const goToBudget = (name: string) => {
@@ -304,6 +345,67 @@ export default function BudgetsPage() {
                 </li>
               ))}
             </ul>
+          </div>
+        )}
+
+        {/* Invitations section */}
+        {(viewerBudgets.length > 0 || editorBudgets.length > 0) && (
+          <div className="mt-10 bg-white shadow-md rounded-lg p-6">
+            <h2 className="text-2xl font-bold mb-4 text-gray-700">Invitations</h2>
+
+            {viewerBudgets.length > 0 && (
+              <div className="mb-6">
+                <h3 className="text-lg font-semibold text-gray-600 mb-2">Budgets You Can View</h3>
+                <ul>
+                  {viewerBudgets.map(([email, name], i) => (
+                    <li 
+                      key={`viewer-${i}`} 
+                      className="flex justify-between items-center py-1 border-b border-gray-200">
+                      <div
+                        className="text-blue-600 hover:underline cursor-pointer"
+                        onClick={() => router.push(`/invited-budgets/${encodeURIComponent(name)}?owner=${encodeURIComponent(email)}&role=viewer`)}
+                      >
+                        <div>{name}</div>
+                        <div className="text-xs text-gray-500">owner: {email}</div>
+                      </div>
+                      <button
+                        onClick={() => handleLeaveViewer(name, email)}
+                        className="text-red-500 hover:text-red-700 text-sm ml-4"
+                      >
+                        Leave
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {editorBudgets.length > 0 && (
+              <div>
+                <h3 className="text-lg font-semibold text-gray-600 mb-2">Budgets You Can Edit</h3>
+                <ul>
+                  {editorBudgets.map(([email, name], i) => (
+                    <li 
+                      key={`editor-${i}`} 
+                      className="flex justify-between items-center py-1 border-b border-gray-200">
+                      <div
+                        className="text-blue-600 hover:underline cursor-pointer"
+                        onClick={() => router.push(`/invited-budgets/${encodeURIComponent(name)}?owner=${encodeURIComponent(email)}&role=editor`)}
+                      >
+                        <div>{name}</div>
+                        <div className="text-xs text-gray-500">owner: {email}</div>
+                      </div>
+                      <button
+                        onClick={() => handleLeaveEditor(name, email)}
+                        className="text-red-500 hover:text-red-700 text-sm ml-4"
+                      >
+                        Leave
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </div>
         )}
       </div>

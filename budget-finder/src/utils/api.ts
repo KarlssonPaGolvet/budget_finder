@@ -257,6 +257,18 @@ export const getBudgetElementStatus = (
     path,
   });
 
+/** Retrieves the status of a budget element */
+export const getBudgetElementStatusFromEmail = (
+  email: string,
+  budget_name: string,
+  path: string
+) =>
+  request<{ status: 'public' | 'private' }>('/get_budget_element_status_from_email', 'POST', undefined, {
+    email,
+    budget_name,
+    path,
+  });
+
 /** Updates the status of a budget element */
 export const updateBudgetElementStatus = (
   token: string,
@@ -576,3 +588,26 @@ export const deleteEditor = (
     budget_name,
     editor_email,
   });
+
+/** Removes the user from the viewers of a budget */
+export const leaveAsViewer = (
+  token: string,
+  budget_name: string,
+  owner_email: string
+) =>
+  request<{ message: string }>('/leave_viewer', 'DELETE', token, {
+    budget_name,
+    owner_email,
+  });
+
+/** Removes the user from the editors of a budget */
+export const leaveAsEditor = (
+  token: string,
+  budget_name: string,
+  owner_email: string
+) =>
+  request<{ message: string }>('/leave_editor', 'DELETE', token, {
+    budget_name,
+    owner_email,
+  });
+

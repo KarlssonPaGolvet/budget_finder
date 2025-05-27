@@ -26,6 +26,12 @@ import {
   deleteIncomeSource,
   updateLastUpdated,
   getLastUpdated,
+  addViewer,
+  addEditor,
+  getViewersForBudget,
+  getEditorsForBudget,
+  deleteViewer,
+  deleteEditor,
 } from '@/utils/api';
 import { socket } from '@/utils/socket';
 
@@ -60,6 +66,13 @@ export default function BudgetPage() {
   const [ownerEmail, setOwnerEmail] = useState(''); // State to manage the owner's email
   const [lastUpdated, setLastUpdated] = useState<string | null>(null); // State to manage the last updated timestamp of the budget
 
+  const [viewers, setViewers] = useState<string[]>([]);
+  const [editors, setEditors] = useState<string[]>([]);
+  const [newViewerEmail, setNewViewerEmail] = useState('');
+  const [newEditorEmail, setNewEditorEmail] = useState('');
+  const [addError, setAddError] = useState<string | null>(null);
+
+
   const [loading, setLoading] = useState(true); // State to manage the loading state of the component
 
   const backPath = parentPath ? `/budgets/${parentPath}` : '/budgets'; // Create a back path for the back button
@@ -92,6 +105,12 @@ export default function BudgetPage() {
 
         const { status: elementStatus } = await getBudgetElementStatus(token, slug[0], path);
         setElementStatus(elementStatus);
+
+        const viewerList = await getViewersForBudget(token, slug[0]);
+        setViewers(viewerList.viewers);
+
+        const editorList = await getEditorsForBudget(token, slug[0]);
+        setEditors(editorList.editors);
 
         await fetchIncomeSources(token, email); // Fetch income sources
       } catch (err) {
@@ -319,6 +338,55 @@ export default function BudgetPage() {
       console.error(err);
     }
   };
+  
+  const handleAddViewer = async () => {
+    const token = sessionStorage.getItem('token');
+    if (!token || !newViewerEmail.trim()) return;
+
+    try {
+      await addViewer(token, slug[0], newViewerEmail.trim());
+      setViewers(prev => [...prev, newViewerEmail.trim()]);
+      setNewViewerEmail('');
+      setAddError(null);
+    } catch (err: any) {
+      setAddError(err.message || 'Failed to add viewer');
+    }
+  };
+  const handleAddEditor = async () => {
+    const token = sessionStorage.getItem('token');
+    if (!token || !newEditorEmail.trim()) return;
+
+    try {
+      await addEditor(token, slug[0], newEditorEmail.trim());
+      setEditors(prev => [...prev, newEditorEmail.trim()]);
+      setNewEditorEmail('');
+      setAddError(null);
+    } catch (err: any) {
+      setAddError(err.message || 'Failed to add editor');
+    }
+  };
+
+  const handleDeleteViewer = async (viewerEmail: string) => {
+    const token = sessionStorage.getItem('token');
+    if (!token) return;
+    try {
+      await deleteViewer(token, slug[0], viewerEmail);
+      setViewers(prev => prev.filter(v => v !== viewerEmail));
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const handleDeleteEditor = async (editorEmail: string) => {
+    const token = sessionStorage.getItem('token');
+    if (!token) return;
+    try {
+      await deleteEditor(token, slug[0], editorEmail);
+      setEditors(prev => prev.filter(e => e !== editorEmail));
+    } catch (err) {
+      console.error(err);
+    }
+  };
 
   return (
     <div className="min-h-screen flex flex-col items-center bg-gray-50">
@@ -398,6 +466,104 @@ export default function BudgetPage() {
             keywordError={keywordError}
             handleReplaceKeywords={handleReplaceKeywords}
           />
+
+          {/* Viewers section */}
+          <div className="mt-8">
+            <h2 className="text-lg font-semibold mb-2">Viewers:</h2>
+            <table className="w-full border rounded mb-4">
+              <thead>
+                <tr className="bg-gray-100">
+                  <th className="p-2 text-left">Email</th>
+                </tr>
+              </thead>
+              <tbody>
+                {viewers.map(email => (
+                  <tr key={email}>
+                    <td className="p-2">{email}</td>
+                    <td className="p-2">
+                      <button
+                        className="text-red-600 hover:underline"
+                        onClick={() => handleDeleteViewer(email)}
+                      >
+                        Delete
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+                {viewers.length === 0 && (
+                  <tr>
+                    <td className="p-2 text-gray-500" colSpan={2}>
+                      No viewers
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+            <div className="flex items-center gap-2">
+              <input
+                type="email"
+                placeholder="Enter viewer email"
+                className="border px-2 py-1 rounded"
+                value={newViewerEmail}
+                onChange={(e) => setNewViewerEmail(e.target.value)}
+              />
+              <button
+                onClick={handleAddViewer}
+                className="bg-blue-600 text-white px-3 py-1 rounded hover:bg-blue-700"
+              >
+                Add viewer
+              </button>
+            </div>
+          </div>
+
+          {/* Editors section */}
+          <div className="mt-6">
+            <h2 className="text-lg font-semibold mb-2">Editors:</h2>
+            <table className="w-full border rounded mb-4">
+              <thead>
+                <tr className="bg-gray-100">
+                  <th className="p-2 text-left">Email</th>
+                </tr>
+              </thead>
+              <tbody>
+                {editors.map(email => (
+                  <tr key={email}>
+                    <td className="p-2">{email}</td>
+                    <td className="p-2">
+                      <button
+                        className="text-red-600 hover:underline"
+                        onClick={() => handleDeleteEditor(email)}
+                      >
+                        Delete
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+                {editors.length === 0 && (
+                  <tr>
+                    <td className="p-2 text-gray-500" colSpan={2}>
+                      No editors
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+            <div className="flex items-center mb-10 gap-2">
+              <input
+                type="email"
+                placeholder="Enter editor email"
+                className="border px-2 py-1 rounded"
+                value={newEditorEmail}
+                onChange={(e) => setNewEditorEmail(e.target.value)}
+              />
+              <button
+                onClick={handleAddEditor}
+                className="bg-blue-600 text-white px-3 py-1 rounded hover:bg-blue-700"
+              >
+                Add editor
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>
