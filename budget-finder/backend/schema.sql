@@ -17,6 +17,30 @@ CREATE TABLE IF NOT EXISTS budgets (
     UNIQUE(user_email, name)
 );
 
+CREATE TABLE IF NOT EXISTS budget_viewers (
+    owner_email TEXT NOT NULL,
+    budget_name TEXT NOT NULL,
+    viewer_email TEXT NOT NULL REFERENCES users(email) ON DELETE CASCADE,
+
+    FOREIGN KEY (owner_email, budget_name)
+        REFERENCES budgets(user_email, name)
+        ON DELETE CASCADE,
+
+    UNIQUE (owner_email, budget_name, viewer_email)
+);
+
+CREATE TABLE IF NOT EXISTS budget_editors (
+    owner_email TEXT NOT NULL,
+    budget_name TEXT NOT NULL,
+    editor_email TEXT NOT NULL REFERENCES users(email) ON DELETE CASCADE,
+
+    FOREIGN KEY (owner_email, budget_name)
+        REFERENCES budgets(user_email, name)
+        ON DELETE CASCADE,
+
+    UNIQUE (owner_email, budget_name, editor_email)
+);
+
 CREATE TABLE IF NOT EXISTS budget_elements (
     user_email TEXT NOT NULL,
     budget_name TEXT NOT NULL,
