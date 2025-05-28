@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { useParams, useSearchParams } from 'next/navigation';
+import { useParams, useSearchParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import BudgetHeader from '@/components/budget/BudgetHeader';
 import AmountSection from '@/components/budget/AmountSection';
@@ -22,6 +22,7 @@ export default function SavedBudgetPage() {
   const slugArray = Array.isArray(slug) ? slug : [slug]; // Ensure slug is an array
   const savedName = slugArray[0]; // The first part of the slug is the saved budget name
   const path = slugArray.join('/'); // Join the slug parts to form the full path
+  const router = useRouter(); // Router for client-side navigation
 
   const searchParams = useSearchParams(); // Get the search parameters from the URL
   const originalOwner = searchParams.get("original_owner"); // Get the original owner from the search parameters
@@ -74,7 +75,7 @@ export default function SavedBudgetPage() {
           <p className="text-red-500 text-center mt-10">{error}</p>
         ) : snapshot ? (
           <>
-            {/* Budget header with its name, timestamp and status */}
+            {/* Budget header with name, last updated timestamp, and status */}
             <BudgetHeader
               currentName={currentName}
               lastUpdated={null} // No timestamp for a saved budget
@@ -83,21 +84,22 @@ export default function SavedBudgetPage() {
               readonly={true} // Read-only mode for a saved budget
             />
 
-            {/* Back navigation links */}
             {slugArray.length > 1 && (
               <div className="flex gap-4 mb-4">
-                <Link
-                  href={`/saved-budgets/${slugArray.slice(0, -1).join('/')}?original_owner=${encodeURIComponent(originalOwner || '')}`}
+                {/* Back button to navigate to the previous page */}
+                <button
+                  onClick={() => router.push(`/saved-budgets/${slugArray.slice(0, -1).join('/')}?original_owner=${encodeURIComponent(originalOwner || '')}`)}
                   className="text-blue-600 hover:underline"
                 >
                   ← Back
-                </Link>
-                <Link
-                  href={`/saved-budgets/${savedName}?original_owner=${encodeURIComponent(originalOwner || '')}`}
+                </button>
+                {/* Back to top button to navigate to the top page */}
+                <button
+                  onClick={() => router.push(`/saved-budgets/${savedName}?original_owner=${encodeURIComponent(originalOwner || '')}`)}
                   className="text-blue-600 hover:underline"
                 >
                   ⬆ Back to top
-                </Link>
+                </button>
               </div>
             )}
             {/* If this is a top-level budget, show the back to budgets link */}
@@ -112,7 +114,7 @@ export default function SavedBudgetPage() {
               </div>
             )}
 
-            {/* Keyword section */}
+            {/* Keyword section to display the keywords */}
             <KeywordsSection
               keywords={snapshot.keywords}
               newKeywordsInput=""
@@ -122,7 +124,7 @@ export default function SavedBudgetPage() {
               readonly={true}
             />
 
-            {/* Amount section with income sources and expenditures */}
+            {/* Amount section to display the budgeted amount */}
             <AmountSection
               Other={amount}
               incomeSources={incomeSources}
@@ -134,7 +136,7 @@ export default function SavedBudgetPage() {
               isRoot={isTopLevel}
             />
 
-            {/* Income section */}
+            {/* Income section to display income sources */}
             <IncomeSection
               incomeSources={incomeSources}
               incomeName=""
@@ -146,7 +148,7 @@ export default function SavedBudgetPage() {
               readonly={true}
             />
 
-            {/* Expenditure section */}
+            {/* Expenditure section to display budget elements */}
             <ExpenditureSection
               elements={childElements}
               expenditure=""

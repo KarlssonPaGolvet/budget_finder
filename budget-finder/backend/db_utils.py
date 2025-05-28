@@ -267,6 +267,9 @@ def delete_budget_and_elements(email, budget_name):
         cursor = db.cursor()
         cursor.execute("DELETE FROM income_sources WHERE user_email = ? AND budget_name = ?", (email, budget_name))
         cursor.execute("DELETE FROM budget_elements WHERE user_email = ? AND budget_name = ?", (email, budget_name))
+        cursor.execute("DELETE FROM budget_keywords WHERE user_email = ? AND budget_name = ?", (email, budget_name))
+        cursor.execute("DELETE FROM budget_viewers WHERE owner_email = ? AND budget_name = ?", (email, budget_name))
+        cursor.execute("DELETE FROM budget_editors WHERE owner_email = ? AND budget_name = ?", (email, budget_name))
         cursor.execute("DELETE FROM budgets WHERE user_email = ? AND name = ?", (email, budget_name))
         db.commit()
 
@@ -1472,3 +1475,21 @@ def delete_editor(owner_email, budget_name, editor_email):
         db.commit()
         rows_deleted = cursor.rowcount
         return rows_deleted > 0
+
+def is_editor(owner_email, budget_name, requester_email):
+    """
+    Checks if a user is an editor for a specific budget.
+    Args:
+        owner_email (str): The email of the budget owner.
+        budget_name (str): The name of the budget.
+        requester_email (str): The email of the user requesting the check.
+    Returns:
+        bool: True if the user is an editor, False otherwise.
+    """
+    with sqlite3.connect(DATABASE) as db:
+        cursor = db.cursor()
+        cursor.execute("""
+            SELECT 1 FROM budget_editors
+            WHERE owner_email = ? AND budget_name = ? AND editor_email = ?
+        """, (owner_email, budget_name, requester_email))
+        return cursor.fetchone() is not None

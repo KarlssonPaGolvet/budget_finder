@@ -66,12 +66,11 @@ export default function BudgetPage() {
   const [ownerEmail, setOwnerEmail] = useState(''); // State to manage the owner's email
   const [lastUpdated, setLastUpdated] = useState<string | null>(null); // State to manage the last updated timestamp of the budget
 
-  const [viewers, setViewers] = useState<string[]>([]);
-  const [editors, setEditors] = useState<string[]>([]);
-  const [newViewerEmail, setNewViewerEmail] = useState('');
-  const [newEditorEmail, setNewEditorEmail] = useState('');
-  const [addError, setAddError] = useState<string | null>(null);
-
+  const [viewers, setViewers] = useState<string[]>([]); // State to manage the list of viewers for the budget
+  const [editors, setEditors] = useState<string[]>([]); // State to manage the list of editors for the budget
+  const [newViewerEmail, setNewViewerEmail] = useState(''); // State to manage the email input for adding a new viewer
+  const [newEditorEmail, setNewEditorEmail] = useState(''); // State to manage the email input for adding a new editor
+  const [addError, setAddError] = useState<string | null>(null); // State to manage any error messages related to adding viewers or editors
 
   const [loading, setLoading] = useState(true); // State to manage the loading state of the component
 
@@ -79,11 +78,12 @@ export default function BudgetPage() {
 
   // Fetching the budget data when the component mounts or when the slug changes
   useEffect(() => {
+    const token = sessionStorage.getItem('token'); // Get the token from session storage
+    if (!token || !slug || !slug[0]) return;
+
+    const roomId = `${ownerEmail}:${slug[0]}`;
     // Fetching data from the server using the token stored in session storage
     const fetchData = async () => {
-      const token = sessionStorage.getItem('token'); // Get the token from session storage
-      if (!token || !slug || !slug[0]) return;
-
       try {
         const { email } = await getUserData(token);
         setOwnerEmail(email); 
@@ -120,7 +120,20 @@ export default function BudgetPage() {
       }
     };
     fetchData(); // Call the fetchData function to get the budget data
-  }, [slug]); // Fetch data when slug changes
+
+    socket.connect();
+    socket.emit('join_budget', {
+      budget_name: slug[0],
+      owner_email: ownerEmail,
+    });
+
+    socket.on('budget_updated', fetchData);
+
+    return () => {
+      socket.emit('leave_room', roomId);
+      socket.disconnect();
+    };
+  }, [slug, ownerEmail]); // Fetch data when slug changes
 
   // Function to update the last updated timestamp of the budget
   const handleUpdateTimestamp = async (token: string, budgetName: string) => {
@@ -339,12 +352,13 @@ export default function BudgetPage() {
     }
   };
   
+  // Function to handle adding a new viewer to the budget
   const handleAddViewer = async () => {
-    const token = sessionStorage.getItem('token');
+    const token = sessionStorage.getItem('token'); // Get the token from session storage
     if (!token || !newViewerEmail.trim()) return;
 
     try {
-      await addViewer(token, slug[0], newViewerEmail.trim());
+      await addViewer(token, slug[0], newViewerEmail.trim()); // Add a new viewer to the budget
       setViewers(prev => [...prev, newViewerEmail.trim()]);
       setNewViewerEmail('');
       setAddError(null);
@@ -352,12 +366,14 @@ export default function BudgetPage() {
       setAddError(err.message || 'Failed to add viewer');
     }
   };
+
+  // Function to handle adding a new editor to the budget
   const handleAddEditor = async () => {
-    const token = sessionStorage.getItem('token');
+    const token = sessionStorage.getItem('token'); // Get the token from session storage
     if (!token || !newEditorEmail.trim()) return;
 
     try {
-      await addEditor(token, slug[0], newEditorEmail.trim());
+      await addEditor(token, slug[0], newEditorEmail.trim()); // Add a new editor to the budget
       setEditors(prev => [...prev, newEditorEmail.trim()]);
       setNewEditorEmail('');
       setAddError(null);
@@ -366,22 +382,26 @@ export default function BudgetPage() {
     }
   };
 
+  // Function to handle deleting a viewer from the budget
   const handleDeleteViewer = async (viewerEmail: string) => {
-    const token = sessionStorage.getItem('token');
+    const token = sessionStorage.getItem('token'); // Get the token from session storage
     if (!token) return;
+
     try {
-      await deleteViewer(token, slug[0], viewerEmail);
+      await deleteViewer(token, slug[0], viewerEmail); // Delete the viewer from the budget
       setViewers(prev => prev.filter(v => v !== viewerEmail));
     } catch (err) {
       console.error(err);
     }
   };
 
+  // Function to handle deleting an editor from the budget
   const handleDeleteEditor = async (editorEmail: string) => {
-    const token = sessionStorage.getItem('token');
+    const token = sessionStorage.getItem('token'); // Get the token from session storage
     if (!token) return;
+
     try {
-      await deleteEditor(token, slug[0], editorEmail);
+      await deleteEditor(token, slug[0], editorEmail); // Delete the editor from the budget
       setEditors(prev => prev.filter(e => e !== editorEmail));
     } catch (err) {
       console.error(err);
@@ -435,7 +455,7 @@ export default function BudgetPage() {
             isRoot={slug[0] === currentName}
           />
           
-          {/* Expenditure section to add and manage budget elements */}
+          {/* Income section to add and manage income sources */}
           <IncomeSection
             incomeSources={incomeSources}
             incomeName={incomeName}
@@ -456,6 +476,7 @@ export default function BudgetPage() {
             handleAddElement={handleAddElement}
             elementError={elementError}
             handleDeleteElement={handleDeleteElement}
+            basePath='budgets'
           />
           
           {/* Keywords section to manage keywords for the budget */}
@@ -467,7 +488,7 @@ export default function BudgetPage() {
             handleReplaceKeywords={handleReplaceKeywords}
           />
 
-          {/* Viewers section */}
+          {/* Viewers section to handle who can view the budget (Including private parts) */}
           <div className="mt-8">
             <h2 className="text-lg font-semibold mb-2">Viewers:</h2>
             <table className="w-full border rounded mb-4">
@@ -483,7 +504,7 @@ export default function BudgetPage() {
                     <td className="p-2">
                       <button
                         className="text-red-600 hover:underline"
-                        onClick={() => handleDeleteViewer(email)}
+                        onClick={() => handleDeleteViewer(email)} // Delete viewer button
                       >
                         Delete
                       </button>
@@ -505,10 +526,10 @@ export default function BudgetPage() {
                 placeholder="Enter viewer email"
                 className="border px-2 py-1 rounded"
                 value={newViewerEmail}
-                onChange={(e) => setNewViewerEmail(e.target.value)}
+                onChange={(e) => setNewViewerEmail(e.target.value)} // Input for new viewer email
               />
               <button
-                onClick={handleAddViewer}
+                onClick={handleAddViewer} // Add viewer button
                 className="bg-blue-600 text-white px-3 py-1 rounded hover:bg-blue-700"
               >
                 Add viewer
@@ -516,7 +537,7 @@ export default function BudgetPage() {
             </div>
           </div>
 
-          {/* Editors section */}
+          {/* Editors section to handle who can view and edit the budget (Including private parts) */}
           <div className="mt-6">
             <h2 className="text-lg font-semibold mb-2">Editors:</h2>
             <table className="w-full border rounded mb-4">
@@ -532,7 +553,7 @@ export default function BudgetPage() {
                     <td className="p-2">
                       <button
                         className="text-red-600 hover:underline"
-                        onClick={() => handleDeleteEditor(email)}
+                        onClick={() => handleDeleteEditor(email)} // Delete editor button
                       >
                         Delete
                       </button>
@@ -554,10 +575,10 @@ export default function BudgetPage() {
                 placeholder="Enter editor email"
                 className="border px-2 py-1 rounded"
                 value={newEditorEmail}
-                onChange={(e) => setNewEditorEmail(e.target.value)}
+                onChange={(e) => setNewEditorEmail(e.target.value)} // Input for new editor email
               />
               <button
-                onClick={handleAddEditor}
+                onClick={handleAddEditor} // Add editor button
                 className="bg-blue-600 text-white px-3 py-1 rounded hover:bg-blue-700"
               >
                 Add editor

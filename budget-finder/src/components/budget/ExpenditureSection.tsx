@@ -14,7 +14,7 @@ interface ExpenditureSectionProps {
   query?: string | null;
   ownerEmail?: string | null;
   readonly?: boolean;
-  basePath: 'budget-display' | 'saved-budgets' | 'invited-budgets';
+  basePath: 'budgets' | 'budget-display' | 'saved-budgets' | 'invited-budgets';
   role?: 'viewer' | 'editor' | null;
 }
 
@@ -95,15 +95,15 @@ const ExpenditureSection: React.FC<ExpenditureSectionProps> = ({
           {elements.map((el, i) => (
             <li key={i} className="mb-2 flex justify-between items-center">
               <div>
-                {readonly ? (
-                  role === 'viewer' || role === 'editor' ? (
-                    <Link
-                      href={`/invited-budgets/${el.path}?owner=${encodeURIComponent(ownerEmail || '')}&role=${role}`}
-                      className="text-blue-600 hover:underline"
-                    >
-                      {el.name} (${el.amount.toFixed(2)})
-                    </Link>
-                  ) : el.status === 'public' ? (
+                {role === 'viewer' || role === 'editor' ? (
+                  <Link
+                    href={`/${basePath}/${el.path}?owner=${encodeURIComponent(ownerEmail || '')}&role=${role}`}
+                    className="text-blue-600 hover:underline"
+                  >
+                    {el.name} (${el.amount.toFixed(2)})
+                  </Link>
+                ) : readonly ? (
+                  el.status === 'public' ? (
                     <Link
                       href={`/${basePath}/${el.path}${
                         query ? `?q=${encodeURIComponent(query)}&` : '?'
@@ -122,10 +122,11 @@ const ExpenditureSection: React.FC<ExpenditureSectionProps> = ({
                     </span>
                   )
                 ) : (
-                  <Link href={`/budgets/${el.path}`} className="text-blue-500 hover:underline">
+                  <Link href={`/${basePath}/${el.path}`} className="text-blue-500 hover:underline">
                     {el.name} (${el.amount.toFixed(2)})
                   </Link>
                 )}
+
 
                 <span
                   className={`ml-2 text-sm font-medium ${

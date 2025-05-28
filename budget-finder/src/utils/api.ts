@@ -28,7 +28,15 @@ async function request<T>(
   });
 
   const result = await res.json();
-  if (!res.ok) throw new Error(result.error || "Request failed");
+  if (!res.ok) {
+    // Handle token invalidation
+    if (res.status === 401 && typeof window !== "undefined") {
+      sessionStorage.removeItem('token');
+      window.location.href = "/signin"; /// Redirect to sign-in page 
+    }
+
+    throw new Error(result.error || "Request failed");
+  }
   return result;
 }
 
@@ -517,7 +525,7 @@ export const saveFromSnapshot = (
     snapshot,
   });
 
-  // === VIEWER AND EDITOR ENDPOINTS ===
+// === VIEWER AND EDITOR ENDPOINTS ===
 
 /** Adds a viewer to a budget */
 export const addViewer = (
@@ -611,3 +619,122 @@ export const leaveAsEditor = (
     owner_email,
   });
 
+// === EDITOR ENDPOINTS ===
+
+export const updateBudgetStatusAsEditor = (
+  token: string,
+  budget_name: string,
+  owner_email: string,
+  status: 'public' | 'private'
+) =>
+  request<{ message: string }>('/update_budget_status_as_editor', 'PUT', token, {
+    budget_name,
+    owner_email,
+    status,
+  });
+
+export const updateBudgetElementStatusAsEditor = (
+  token: string,
+  budget_name: string,
+  owner_email: string,
+  path: string,
+  status: 'public' | 'private'
+) =>
+  request<{ message: string }>('/update_budget_element_status_as_editor', 'PUT', token, {
+    budget_name,
+    owner_email,
+    path,
+    status,
+  });
+
+export const createBudgetElementAsEditor = (
+  token: string,
+  budget_name: string,
+  owner_email: string,
+  element_name: string,
+  amount: number,
+  path: string,
+  parent_path: string | null
+) =>
+  request<{ message: string }>('/create_budget_element_as_editor', 'POST', token, {
+    budget_name,
+    owner_email,
+    element_name,
+    amount,
+    path,
+    parent_path,
+  });
+
+export const updateBudgetElementAmountAsEditor = (
+  token: string,
+  budget_name: string,
+  owner_email: string,
+  path: string,
+  new_amount: number
+) =>
+  request<{ message: string }>('/update_budget_element_amount_as_editor', 'PUT', token, {
+    budget_name,
+    owner_email,
+    path,
+    new_amount,
+  });
+
+export const deleteBudgetElementAsEditor = (
+  token: string,
+  budget_name: string,
+  owner_email: string,
+  path: string
+) =>
+  request<{ message: string }>('/delete_budget_element_as_editor', 'DELETE', token, {
+    budget_name,
+    owner_email,
+    path,
+  });
+
+export const replaceKeywordsAsEditor = (
+  token: string,
+  budget_name: string,
+  owner_email: string,
+  keywords: string[]
+) =>
+  request<{ message: string }>('/replace_keywords_as_editor', 'PUT', token, {
+    budget_name,
+    owner_email,
+    keywords,
+  });
+
+export const addIncomeSourceAsEditor = (
+  token: string,
+  budget_name: string,
+  owner_email: string,
+  path: string,
+  source_name: string,
+  amount: number
+) =>
+  request<{ message: string }>('/add_income_source_as_editor', 'POST', token, {
+    budget_name,
+    owner_email,
+    path,
+    source_name,
+    amount,
+  });
+
+export const deleteIncomeSourceAsEditor = (
+  token: string,
+  budget_name: string,
+  owner_email: string,
+  path: string,
+  source_name: string
+) =>
+  request<{ message: string }>('/delete_income_source_as_editor', 'DELETE', token, {
+    budget_name,
+    owner_email,
+    path,
+    source_name,
+  });
+
+export const updateLastUpdatedAsEditor = (token: string, budget_name: string, owner_email: string) =>
+  request<{ message: string }>('/update_last_changed_as_editor', 'PUT', token, {
+    budget_name,
+    owner_email,
+  });

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useRef, useEffect, useState } from 'react';
-import { useParams, useSearchParams } from 'next/navigation';
+import { useParams, useSearchParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import Navbar from '@/components/Navbar';
 import BudgetHeader from '@/components/budget/BudgetHeader';
@@ -37,6 +37,7 @@ export default function PublicBudgetDisplay() {
   const searchParams = useSearchParams(); // Get the search parameters from the URL
   const query = searchParams.get('q'); // Get the search query from the URL
   const textareaRef = useRef<HTMLTextAreaElement>(null); // Reference for the review textarea
+  const router = useRouter(); // Router for client-side navigation
 
   const slug = params.slug; // Get the slug from the URL parameters
   const slugArray = Array.isArray(slug) ? slug : [slug]; // Ensure slug is an array
@@ -273,21 +274,25 @@ export default function PublicBudgetDisplay() {
               {/* Navigation links for back navigation */}
               {slugArray.length > 1 ? (
                 <div className="flex justify-start gap-4 mb-4">
-                  {/* Link to parent budget element */}
-                  <Link
-                    href={`/budget-display/${slugArray.slice(0, -1).join('/')}${query ? `?q=${encodeURIComponent(query)}&owner_email=${encodeURIComponent(ownerEmail || '')}` : `?owner_email=${encodeURIComponent(ownerEmail || '')}`}`}
+                  {/* Back button to navigate to the previous page */}
+                  <button
+                    onClick={() => router.push(`/budget-display/${slugArray.slice(0, -1).join('/')}${query
+                          ? `?q=${encodeURIComponent(query)}&owner_email=${encodeURIComponent(ownerEmail || '')}`
+                          : `?owner_email=${encodeURIComponent(ownerEmail || '')}`}`)}
                     className="text-blue-600 hover:underline"
                   >
                     ← Back
-                  </Link>
+                  </button>
 
-                  {/* Link back to top-level budget */}
-                  <Link
-                    href={`/budget-display/${budgetName}${query ? `?q=${encodeURIComponent(query)}&owner_email=${encodeURIComponent(ownerEmail || '')}` : `?owner_email=${encodeURIComponent(ownerEmail || '')}`}`}
+                  {/* Back to top button to navigate to the top page */}
+                  <button
+                    onClick={() => router.push(`/budget-display/${budgetName}${query
+                          ? `?q=${encodeURIComponent(query)}&owner_email=${encodeURIComponent(ownerEmail || '')}`
+                          : `?owner_email=${encodeURIComponent(ownerEmail || '')}`}`)}
                     className="text-blue-600 hover:underline"
                   >
                     ⬆ Back to top
-                  </Link>
+                  </button>
                 </div>
               ) : (
                 <div className="flex justify-start mb-4">
@@ -301,7 +306,7 @@ export default function PublicBudgetDisplay() {
                 </div>
               )}
               
-              {/* Keywords section */}
+              {/* Keywords section to display the keywords */}
               <KeywordsSection
                 keywords={keywords}
                 newKeywordsInput=""
@@ -311,7 +316,7 @@ export default function PublicBudgetDisplay() {
                 readonly={true}
               />
 
-              {/* Amount section with income sources and expenditures */}
+              {/* Amount section to display budgeted amount */}
               <AmountSection
                 Other={amount}
                 incomeSources={incomeSources}
@@ -323,7 +328,7 @@ export default function PublicBudgetDisplay() {
                 isRoot={path === budgetName}
               />
 
-              {/* Income section */}
+              {/* Income section to display income sources */}
               <IncomeSection
                 incomeSources={incomeSources}
                 incomeName=""
@@ -335,7 +340,7 @@ export default function PublicBudgetDisplay() {
                 readonly={true}
               />
 
-              {/* Expenditure section */}
+              {/* Expenditure section to display budget elements */}
               <ExpenditureSection
                 elements={elements}
                 expenditure=""

@@ -155,12 +155,13 @@ export default function BudgetsPage() {
     }
   };
 
+  // Function to handle leaving viewer role for a specific budget
   const handleLeaveViewer = async (budgetName: string, ownerEmail: string) => {
-  const token = sessionStorage.getItem('token');
+  const token = sessionStorage.getItem('token'); // Get token from sessionStorage
   if (!token) return;
 
   try {
-    await leaveAsViewer(token, budgetName, ownerEmail);
+    await leaveAsViewer(token, budgetName, ownerEmail); // Call API to leave viewer role
     setViewerBudgets(viewerBudgets.filter(([name, email]) => !(name === budgetName && email === ownerEmail)));
     setRefreshFlag(prev => prev + 1);
   } catch (err) {
@@ -169,12 +170,13 @@ export default function BudgetsPage() {
   }
 };
 
+// Function to handle leaving editor role for a specific budget
 const handleLeaveEditor = async (budgetName: string, ownerEmail: string) => {
-  const token = sessionStorage.getItem('token');
+  const token = sessionStorage.getItem('token'); // Get token from sessionStorage
   if (!token) return;
 
   try {
-    await leaveAsEditor(token, budgetName, ownerEmail);
+    await leaveAsEditor(token, budgetName, ownerEmail); // Call API to leave editor role
     setEditorBudgets(editorBudgets.filter(([name, email]) => !(name === budgetName && email === ownerEmail)));
     setRefreshFlag(prev => prev + 1);
   } catch (err) {
@@ -353,9 +355,10 @@ const handleLeaveEditor = async (budgetName: string, ownerEmail: string) => {
           <div className="mt-10 bg-white shadow-md rounded-lg p-6">
             <h2 className="text-2xl font-bold mb-4 text-gray-700">Invitations</h2>
 
+            {/* List of budgets where the user is a viewer */}
             {viewerBudgets.length > 0 && (
               <div className="mb-6">
-                <h3 className="text-lg font-semibold text-gray-600 mb-2">Budgets You Can View</h3>
+                <h3 className="text-lg font-semibold text-gray-600 mb-2">Viewer Role:</h3>
                 <ul>
                   {viewerBudgets.map(([email, name], i) => (
                     <li 
@@ -369,7 +372,7 @@ const handleLeaveEditor = async (budgetName: string, ownerEmail: string) => {
                         <div className="text-xs text-gray-500">owner: {email}</div>
                       </div>
                       <button
-                        onClick={() => handleLeaveViewer(name, email)}
+                        onClick={() => handleLeaveViewer(name, email)} // Leave viewer button
                         className="text-red-500 hover:text-red-700 text-sm ml-4"
                       >
                         Leave
@@ -380,9 +383,10 @@ const handleLeaveEditor = async (budgetName: string, ownerEmail: string) => {
               </div>
             )}
 
+            {/* List of budgets where the user is an editor */}
             {editorBudgets.length > 0 && (
               <div>
-                <h3 className="text-lg font-semibold text-gray-600 mb-2">Budgets You Can Edit</h3>
+                <h3 className="text-lg font-semibold text-gray-600 mb-2">Editor Role:</h3>
                 <ul>
                   {editorBudgets.map(([email, name], i) => (
                     <li 
@@ -396,7 +400,7 @@ const handleLeaveEditor = async (budgetName: string, ownerEmail: string) => {
                         <div className="text-xs text-gray-500">owner: {email}</div>
                       </div>
                       <button
-                        onClick={() => handleLeaveEditor(name, email)}
+                        onClick={() => handleLeaveEditor(name, email)} // Leave editor button
                         className="text-red-500 hover:text-red-700 text-sm ml-4"
                       >
                         Leave
