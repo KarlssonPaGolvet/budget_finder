@@ -99,7 +99,7 @@ def sign_in_route():
 
     old_token = get_token(email)
     if old_token:
-        sign_out_user(old_token)  
+        sign_out_user(old_token)
     token = generate_token()
     insert_token(email, token)
 
