@@ -12,7 +12,7 @@ from database_utils import (
 from decorators import check_required_token, check_optional_token
 from socket_handler import socketio
 
-income_bp = Blueprint('income', __name__)
+income_bp = Blueprint('income', __name__) # Income Blueprint
 
 @income_bp.route('/api/add_income_source', methods=['POST'])
 @check_required_token
@@ -39,8 +39,10 @@ def add_income_source_route(email):
     amount = data.get('amount')
     if not budget_name or not path or not source_name or amount is None:
         return jsonify({'error': "Missing required fields"}), 400
-    
+
     add_income_source(email, budget_name, path, source_name, amount)
+
+    # Socket.io event to notify clients about the budget update
     socketio.emit('budget_updated', {
         'budget_name': budget_name,
         'owner_email': email
@@ -99,6 +101,8 @@ def delete_income_source_route(email):
         return jsonify({'error': "Missing required fields"}), 400
 
     delete_income_source(email, budget_name, path, source_name)
+
+    # Socket.io event to notify clients about the budget update
     socketio.emit('budget_updated', {
         'budget_name': budget_name,
         'owner_email': email

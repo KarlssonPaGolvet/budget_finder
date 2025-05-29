@@ -5,7 +5,7 @@ as well as handling visibility status and hierarchical relationships between ele
 """
 from .connection import get_db_connection
 
-def insert_budget_element(email, budget_name, element_name, amount, path, parent_path):
+def create_budget_element(email, budget_name, element_name, amount, path, parent_path):
     """
     Inserts a new budget element into the database.
     Args:
@@ -92,7 +92,7 @@ def get_budget_elements_by_path(requester_email, owner_email, budget_name, paren
     finally:
         db.close()
 
-def delete_budget_element_recursive(email, budget_name, path):
+def delete_budget_element(email, budget_name, path):
     """
     Recursively deletes a budget element and all its children from the database.
     Args:
@@ -128,7 +128,7 @@ def delete_budget_element_recursive(email, budget_name, path):
     finally:
         db.close()
 
-def update_budget_element_amount_db(email, budget_name, path, new_amount):
+def update_budget_element_amount(email, budget_name, path, new_amount):
     """
     Updates the amount of a specific budget element by path.
     Args:
@@ -253,7 +253,7 @@ def update_budget_element_status(email, budget_name, path, status):
     finally:
         db.close()
 
-def get_element_parent_and_status(email, budget_name, path):
+def get_budget_element_parent_and_status(email, budget_name, path):
     """
     Retrieves the parent path and status of a specific budget element.
     Args:

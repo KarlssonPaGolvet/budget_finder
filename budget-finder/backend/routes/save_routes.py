@@ -5,22 +5,22 @@ as well as create new budgets from snapshots.
 """
 from flask import Blueprint, request, jsonify
 from database_utils import (
-    generate_public_budget_snapshot,
-    save_public_budget_snapshot,
+    generate_snapshot,
+    save_budget,
     get_all_saved_budgets_for_user,
     get_specific_saved_budget,
     delete_saved_budget,
     create_budget,
-    update_budget_element_amount_db,
+    update_budget_element_amount,
     replace_keywords,
-    insert_budget_element,
+    create_budget_element,
     update_budget_element_status,
     add_income_source,
     update_budget_last_updated
 )
 from decorators import check_required_token
 
-save_bp = Blueprint('save', __name__)
+save_bp = Blueprint('save', __name__) # Save Blueprint
 
 @save_bp.route('/api/save_budget', methods=['POST'])
 @check_required_token
@@ -45,8 +45,9 @@ def save_budget_route(email):
         return jsonify({'error': "Missing token or budget info"}), 400
 
     try:
-        snapshot = generate_public_budget_snapshot(owner_email, budget_name)
-        save_public_budget_snapshot(email, budget_name, owner_email, snapshot)
+        # Create a snapshot of the public budget
+        snapshot = generate_snapshot(owner_email, budget_name)
+        save_budget(email, budget_name, owner_email, snapshot)
         return jsonify({'message': "Budget snapshot saved"}), 201
 
     except Exception as e:
@@ -93,6 +94,7 @@ def get_saved_budget_route(email):
     snapshot = get_specific_saved_budget(email, original_owner_email, original_budget_name)
     if snapshot is None:
         return jsonify({'error': "Saved budget not found"}), 404
+
     print(snapshot)
     return jsonify({'snapshot': snapshot}), 200
 
@@ -115,7 +117,6 @@ def delete_saved_budget_route(email):
     data = request.get_json()
     original_owner_email = data.get('original_owner_email')
     original_budget_name = data.get('original_budget_name')
-
     if not original_owner_email or not original_budget_name:
         return jsonify({'error': "Missing token or budget info"}), 400
 
@@ -129,7 +130,7 @@ def delete_saved_budget_route(email):
 @check_required_token
 def save_from_snapshot(email):
     """
-    Saves a new budget from a snapshot.
+    Creates a new budget from a snapshot.
     Requires:
         'Authorization' header with a valid token.
         JSON body with:
@@ -156,7 +157,7 @@ def save_from_snapshot(email):
 
     try:
         # Set the root amount and keywords
-        update_budget_element_amount_db(email, new_name, new_name, snapshot['amount'])
+        update_budget_element_amount(email, new_name, new_name, snapshot['amount'])
         replace_keywords(email, new_name, snapshot.get('keywords', []))
 
         # Add elements
@@ -165,7 +166,7 @@ def save_from_snapshot(email):
                 continue  # Skip root element
             new_path = el['path'].replace(snapshot['budget_name'], new_name, 1)
             new_parent_path = el['parent_path'].replace(snapshot['budget_name'], new_name, 1) if el['parent_path'] else None
-            insert_budget_element(email, new_name, el['name'], el['amount'], new_path, new_parent_path)
+            create_budget_element(email, new_name, el['name'], el['amount'], new_path, new_parent_path)
             update_budget_element_status(email, new_name, new_path, 'private')
 
         # Add income sources

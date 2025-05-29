@@ -6,15 +6,15 @@ from flask import Blueprint, request, jsonify
 from database_utils import (
     get_user_by_email,
     get_user_by_username,
-    insert_user,
+    sign_up_user,
     validate_login,
     get_token,
     sign_out_user,
     generate_token,
-    insert_token
+    sign_in_user
 )
 
-authorization_bp = Blueprint('auth', __name__)
+authorization_bp = Blueprint('auth', __name__) # Authorization Blueprint
 
 @authorization_bp.route('/api/sign_up', methods=['POST'])
 def sign_up_route():
@@ -39,7 +39,7 @@ def sign_up_route():
     if get_user_by_username(username):
         return jsonify({'error': "Username already taken"}), 409
 
-    insert_user(email, username, password)
+    sign_up_user(email, username, password)
     return jsonify({'message': "Successfully created a new user"}), 201
 
 @authorization_bp.route('/api/sign_in', methods=['POST'])
@@ -66,7 +66,7 @@ def sign_in_route():
     if old_token:
         sign_out_user(old_token)
     token = generate_token()
-    insert_token(email, token)
+    sign_in_user(email, token)
     return jsonify({'data': token, 'message': "Successfully signed in"}), 200
 
 @authorization_bp.route('/api/sign_out', methods=['DELETE'])

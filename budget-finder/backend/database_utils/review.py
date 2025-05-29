@@ -5,6 +5,7 @@ as well as calculating average ratings for budgets.
 """
 from datetime import datetime, timezone
 from .connection import get_db_connection
+from .users import get_user_by_email
 
 def add_budget_review(owner_email, budget_name, reviewer_email, rating, text):
     """
@@ -116,7 +117,7 @@ def get_specific_budget_review(owner_email, budget_name, reviewer_email):
     finally:
         db.close()
 
-def get_average_rating_for_budget(owner_email, budget_name):
+def get_average_rating(owner_email, budget_name):
     """
     Retrieves the average rating for a budget.
     Args:

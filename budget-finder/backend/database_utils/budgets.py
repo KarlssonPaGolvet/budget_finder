@@ -44,7 +44,7 @@ def get_user_budgets(email):
     finally:
         db.close()
 
-def delete_budget_and_elements(email, budget_name):
+def delete_budget(email, budget_name):
     """
     Deletes a budget and all its associated elements from the database.
     Args:

@@ -5,7 +5,7 @@ all budget elements for public display.
 """
 from .connection import get_db_connection
 
-def search_public_budgets_by_keywords(keywords):
+def search_budgets(keywords):
     """
     Searches for public budgets that match any of the provided keywords.
     Args:
@@ -47,7 +47,7 @@ def get_owner_of_public_budget(budget_name):
     finally:
         db.close()
 
-def get_all_budget_elements_for_public_display(owner_email, budget_name, parent_path):
+def get_all_budget_elements(owner_email, budget_name, parent_path):
     """
     Retrieves all budget elements for a public budget, including their income sources.
     Args:

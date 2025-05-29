@@ -15,9 +15,9 @@ from database_utils import (
     delete_viewer,
     delete_editor
 )
-from decorators import check_required_token
+from decorators import check_required_token 
 
-invitation_bp = Blueprint('invitation', __name__)
+invitation_bp = Blueprint('invitation', __name__) # Invitation Blueprint
 
 @invitation_bp.route('/api/add_viewer', methods=['POST'])
 @check_required_token
@@ -160,6 +160,7 @@ def get_editors_route(email):
     budget_name = data.get('budget_name')
     if not budget_name:
         return jsonify({'error': "Missing budget name"}), 400
+
     editors = get_editors_for_budget(email, budget_name)
     return jsonify({'editors': editors}), 200
 
@@ -184,9 +185,11 @@ def delete_viewer_route(email):
     viewer_email = data.get('viewer_email')
     if not budget_name or not viewer_email:
         return jsonify({'error': "Missing budget name or viewer email"}), 400
+
     success = delete_viewer(email, budget_name, viewer_email)
     if success:
         return jsonify({'message': "Viewer removed successfully"}), 200
+
     return jsonify({'error': "Viewer not found"}), 404
 
 @invitation_bp.route('/api/delete_editor', methods=['DELETE'])
@@ -210,9 +213,11 @@ def delete_editor_route(email):
     editor_email = data.get('editor_email')
     if not budget_name or not editor_email:
         return jsonify({'error': "Missing budget name or editor email"}), 400
+
     success = delete_editor(email, budget_name, editor_email)
     if success:
         return jsonify({'message': "Editor removed successfully"}), 200
+
     return jsonify({'error': "Editor not found"}), 404
 
 @invitation_bp.route('/api/leave_viewer', methods=['DELETE'])
@@ -236,9 +241,11 @@ def leave_viewer_route(email):
     owner_email = data.get('owner_email')
     if not budget_name or not owner_email:
         return jsonify({'error': "Missing budget name or viewer email"}), 400
+
     success = delete_viewer(owner_email, budget_name, email)
     if success:
         return jsonify({'message': "Viewer removed successfully"}), 200
+
     return jsonify({'error': "Viewer not found"}), 404
 
 @invitation_bp.route('/api/leave_editor', methods=['DELETE'])
@@ -266,4 +273,5 @@ def leave_editor_route(email):
     success = delete_editor(owner_email, budget_name, email)
     if success:
         return jsonify({'message': "Viewer removed successfully"}), 200
+
     return jsonify({'error': "Viewer not found"}), 404

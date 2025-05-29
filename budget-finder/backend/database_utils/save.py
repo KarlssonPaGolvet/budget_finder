@@ -85,7 +85,6 @@ def collect_public_elements_and_income(owner_email, budget_name, path):
     all_elements = []
     all_income_sources = []
 
-
     for name, amount, element_path, parent_path, status in rows:
         # Add this public element
         all_elements.append((name, amount, element_path, parent_path, status))
@@ -105,14 +104,15 @@ def collect_public_elements_and_income(owner_email, budget_name, path):
 
     return all_elements, all_income_sources
 
-def generate_public_budget_snapshot(owner_email, budget_name):
+def generate_snapshot(owner_email, budget_name):
     """
-    Generates a snapshot of a public budget, including its elements and income sources.
+    Generates a snapshot dictionaty of a public budget, including its elements and income sources.
     Args:
         owner_email (str): The email of the budget owner.
         budget_name (str): The name of the budget.
     Returns:
-        dict: A dictionary containing the budget name, amount, keywords, elements, and income sources.
+        dict: A dictionary containing the budget name, amount, keywords, elements, and income
+              sources.
     """
     amount = get_budget_element_amount(None, owner_email, budget_name, budget_name)
     keywords = get_keywords(None, owner_email, budget_name)
@@ -140,7 +140,7 @@ def generate_public_budget_snapshot(owner_email, budget_name):
         'income_sources': income_sources
     }
 
-def save_public_budget_snapshot(user_email, budget_name, owner_email, snapshot):
+def save_budget(user_email, budget_name, owner_email, snapshot):
     """
     Saves a snapshot of a public budget for a specific user.
     Args:
@@ -163,7 +163,7 @@ def save_public_budget_snapshot(user_email, budget_name, owner_email, snapshot):
             budget_name,
             owner_email,
             json.dumps(snapshot),
-            budget_name  # saved_name = same as original by default
+            budget_name
         ))
         db.commit()
     finally:

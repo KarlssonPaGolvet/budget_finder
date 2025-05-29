@@ -12,11 +12,11 @@ from database_utils import (
     update_budget_status,
     update_budget_element_status,
     get_budget_status,
-    get_element_parent_and_status,
+    get_budget_element_parent_and_status,
     set_all_children_private,
-    update_budget_element_amount_db,
-    insert_budget_element,
-    delete_budget_element_recursive,
+    update_budget_element_amount,
+    create_budget_element,
+    delete_budget_element,
     replace_keywords,
     add_income_source,
     delete_income_source,
@@ -25,11 +25,26 @@ from database_utils import (
 from decorators import check_required_token
 from socket_handler import socketio
 
-editor_bp = Blueprint('editor', __name__)
+editor_bp = Blueprint('editor', __name__) # Editor Blueprint
 
 @editor_bp.route('/api/update_budget_status_as_editor', methods=['PUT'])
 @check_required_token
 def update_budget_status_as_editor_route(email):
+    """
+    Updates the visibility status (public/private) of a specific budget.
+    Requires:
+        'Authorization' header with a valid token.
+        JSON body with:
+            - 'budget_name': Name of the budget.
+            - 'owner_email': Email of the budget owner.
+            - 'status': New status ('public' or 'private').
+    Returns:
+        200 OK: If the budget status was updated successfully.
+        400 Bad Request: If token, budget name, owner email, or status is invalid or missing.
+        401 Unauthorized: If the token is invalid.
+        403 Forbidden: If the user is not an editor of the budget.
+        404 Not Found: If the specified budget does not exist.
+    """
     data = request.get_json()
     owner_email = data.get('owner_email')
     budget_name = data.get('budget_name')
@@ -44,6 +59,8 @@ def update_budget_status_as_editor_route(email):
         return jsonify({'error': "You are not authorized to edit this budget"}), 403
 
     update_budget_status(owner_email, budget_name, new_status)
+
+    # Socket.io event to notify clients about the budget update
     socketio.emit('budget_updated', {
         'budget_name': budget_name,
         'owner_email': owner_email
@@ -86,7 +103,7 @@ def update_budget_element_status_as_editor_route(email):
 
         current_path = path
         while True:
-            result = get_element_parent_and_status(owner_email, budget_name, current_path)
+            result = get_budget_element_parent_and_status(owner_email, budget_name, current_path)
             if not result:
                 break
             parent_path, parent_status = result
@@ -99,6 +116,8 @@ def update_budget_element_status_as_editor_route(email):
             current_path = parent_path
 
     update_budget_element_status(owner_email, budget_name, path, new_status)
+
+    # Socket.io event to notify clients about the budget update
     socketio.emit('budget_updated', {
         'budget_name': budget_name,
         'owner_email': owner_email
@@ -143,7 +162,9 @@ def create_budget_element_as_editor_route(email):
     if not is_editor(owner_email, budget_name, email):
         return jsonify({'error': "You are not authorized to edit this budget"}), 403
 
-    insert_budget_element(owner_email, budget_name, element_name, amount, path, parent_path)
+    create_budget_element(owner_email, budget_name, element_name, amount, path, parent_path)
+
+    # Socket.io event to notify clients about the budget update
     socketio.emit('budget_updated', {
         'budget_name': budget_name,
         'owner_email': owner_email
@@ -179,8 +200,9 @@ def update_budget_element_amount_as_editor_route(email):
     if not is_editor(owner_email, budget_name, email):
         return jsonify({'error': "You are not authorized to edit this budget"}), 403
 
-    update_budget_element_amount_db(owner_email, budget_name, path, new_amount)
+    update_budget_element_amount(owner_email, budget_name, path, new_amount)
 
+    # Socket.io event to notify clients about the budget update
     socketio.emit('budget_updated', {
         'budget_name': budget_name,
         'owner_email': owner_email
@@ -215,7 +237,9 @@ def delete_budget_element_as_editor_route(email):
     if not is_editor(owner_email, budget_name, email):
         return jsonify({'error': "You are not authorized to edit this budget"}), 403
 
-    delete_budget_element_recursive(owner_email, budget_name, path)
+    delete_budget_element(owner_email, budget_name, path)
+
+    # Socket.io event to notify clients about the budget update
     socketio.emit('budget_updated', {
         'budget_name': budget_name,
         'owner_email': owner_email
@@ -255,6 +279,7 @@ def replace_keywords_as_editor_route(email):
     try:
         replace_keywords(owner_email, budget_name, keywords)
 
+        # Socket.io event to notify clients about the budget update
         socketio.emit('budget_updated', {
             'budget_name': budget_name,
             'owner_email': owner_email
@@ -294,6 +319,8 @@ def add_income_source_as_editor_route(email):
         return jsonify({'error': "You are not authorized to edit this budget"}), 403
 
     add_income_source(owner_email, budget_name, path, source_name, amount)
+
+    # Socket.io event to notify clients about the budget update
     socketio.emit('budget_updated', {
         'budget_name': budget_name,
         'owner_email': owner_email
@@ -329,6 +356,8 @@ def delete_income_source_as_editor_route(email):
         return jsonify({'error': "You are not authorized to edit this budget"}), 403
 
     delete_income_source(owner_email, budget_name, path, source_name)
+
+    # Socket.io event to notify clients about the budget update
     socketio.emit('budget_updated', {
         'budget_name': budget_name,
         'owner_email': owner_email

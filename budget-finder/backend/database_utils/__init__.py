@@ -2,7 +2,6 @@
 Initialization module for the database utilities package.
 This module imports all necessary functions from various submodules
 """
-
 from .connection import get_db_connection
 from .authorization import (
     hash_password,
@@ -12,7 +11,7 @@ from .authorization import (
 from .budgets import (
     create_budget,
     get_user_budgets,
-    delete_budget_and_elements,
+    delete_budget,
     budget_exists,
     update_budget_status,
     get_budget_status,
@@ -20,14 +19,14 @@ from .budgets import (
     get_budget_last_updated
 )
 from .elements import (
-    insert_budget_element,
+    create_budget_element,
     get_budget_elements_by_path,
-    delete_budget_element_recursive,
-    update_budget_element_amount_db,
+    delete_budget_element,
+    update_budget_element_amount,
     get_budget_element_amount,
     get_budget_element_status,
     update_budget_element_status,
-    get_element_parent_and_status,
+    get_budget_element_parent_and_status,
     set_all_children_private
 )
 from .income import (
@@ -55,35 +54,35 @@ from .review import (
     delete_budget_review,
     get_budget_reviews,
     get_specific_budget_review,
-    get_average_rating_for_budget
+    get_average_rating
 )
 from .save import (
     get_root_public_element_and_income,
     collect_public_elements_and_income,
-    generate_public_budget_snapshot,
-    save_public_budget_snapshot,
+    generate_snapshot,
+    save_budget,
     get_all_saved_budgets_for_user,
     get_specific_saved_budget,
     delete_saved_budget
 )
 from .schema import init_db
 from .search import (
-    search_public_budgets_by_keywords,
+    search_budgets,
     get_owner_of_public_budget,
-    get_all_budget_elements_for_public_display,
+    get_all_budget_elements,
     get_public_budget_owner_username
 )
 from .users import (
     get_user_by_email,
     get_user_by_username,
-    insert_user,
+    sign_up_user,
     get_token,
-    insert_token,
+    sign_in_user,
     validate_login,
     sign_out_user,
     get_email_by_token,
     get_user_info,
-    update_username_db,
-    update_password_db,
+    update_username,
+    update_password,
     get_user_password
 )

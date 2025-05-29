@@ -8,12 +8,12 @@ from database_utils import (
     delete_budget_review,
     get_budget_reviews,
     get_specific_budget_review,
-    get_average_rating_for_budget
+    get_average_rating
 )
 from decorators import check_required_token
 from socket_handler import socketio
 
-review_bp = Blueprint('review', __name__)
+review_bp = Blueprint('review', __name__) # Review Blueprint
 
 @review_bp.route('/api/add_review', methods=['POST'])
 @check_required_token
@@ -41,6 +41,8 @@ def add_review_route(reviewer_email):
         return jsonify({'error': "Missing required fields"}), 400
 
     add_budget_review(owner_email, budget_name, reviewer_email, rating, text)
+
+    # Socket.io event to notify clients about the review update
     socketio.emit('review_updated', {
         'budget_name': budget_name,
         'owner_email': owner_email
@@ -71,6 +73,7 @@ def delete_review_route(reviewer_email):
 
     deleted = delete_budget_review(owner_email, budget_name, reviewer_email)
     if deleted:
+        # Socket.io event to notify clients about the review update
         socketio.emit('review_deleted', {
             'budget_name': budget_name,
             'owner_email': owner_email
@@ -128,7 +131,7 @@ def get_review_route(reviewer_email):
     return jsonify({'error': "Review not found"}), 404
 
 @review_bp.route('/api/get_average_rating', methods=['GET'])
-def get_average_rating():
+def get_average_rating_route():
     """
     Retrieves the average rating for a specific budget.
     Requires:
@@ -145,5 +148,5 @@ def get_average_rating():
     if not budget_name or not owner_email:
         return jsonify({'error': "Missing budget name or owner email"}), 400
 
-    rating = get_average_rating_for_budget(owner_email, budget_name)
+    rating = get_average_rating(owner_email, budget_name)
     return jsonify({'average_rating': rating}), 200

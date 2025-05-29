@@ -8,7 +8,7 @@ from flask import Blueprint, request, jsonify
 from database_utils import (
     get_user_budgets,
     create_budget,
-    delete_budget_and_elements,
+    delete_budget,
     update_budget_status,
     budget_exists,
     get_budget_status,
@@ -18,7 +18,7 @@ from database_utils import (
 from decorators import check_required_token, check_optional_token
 from socket_handler import socketio
 
-budget_bp = Blueprint('budget', __name__)
+budget_bp = Blueprint('budget', __name__) # Budget Blueprint
 
 @budget_bp.route('/api/create_budget', methods=['POST'])
 @check_required_token
@@ -37,10 +37,10 @@ def create_new_budget_route(email):
     name = request.get_json().get('budget_name')
     if not name:
         return jsonify({'error': "Missing budget name"}), 400
-    
+
     create_budget(email, name)
     return jsonify({'message': "Budget created successfully"}), 201
-    
+
 @budget_bp.route('/api/get_budgets', methods=['GET'])
 @check_required_token
 def get_budgets_route(email):
@@ -74,7 +74,7 @@ def delete_budget_route(email):
     if not budget_name:
         return jsonify({'error': "Missing budget name"}), 400
 
-    delete_budget_and_elements(email, budget_name)
+    delete_budget(email, budget_name)
     return jsonify({'message': "Budget deleted successfully"}), 200
 
 @budget_bp.route('/api/update_budget_status', methods=['PUT'])

@@ -11,7 +11,7 @@ from database_utils import (
 from decorators import check_required_token, check_optional_token
 from socket_handler import socketio
 
-keyword_bp = Blueprint('keywords', __name__)
+keyword_bp = Blueprint('keywords', __name__) # Keywords Blueprint
 
 @keyword_bp.route('/api/replace_keywords', methods=['PUT'])
 @check_required_token
@@ -41,6 +41,7 @@ def replace_keywords_route(email):
     try:
         replace_keywords(email, budget_name, keywords)
 
+        # Socket.io event to notify clients about the budget update
         socketio.emit('budget_updated', {
             'budget_name': budget_name,
             'owner_email': email

@@ -40,7 +40,7 @@ def get_user_by_username(username):
     finally:
         db.close()
 
-def insert_user(email, username, password):
+def sign_up_user(email, username, password):
     """
     Inserts a new user into the 'users' table.
     Args:
@@ -76,7 +76,7 @@ def get_token(email):
     finally:
         db.close()
 
-def insert_token(email, token):
+def sign_in_user(email, token):
     """
     Inserts a new authentication token for a user into the 'logged_in_users' table.
     Args:
@@ -170,7 +170,7 @@ def get_user_info(email):
     finally:
         db.close()
 
-def update_username_db(email, new_username):
+def update_username(email, new_username):
     """
     Updates a user's username in the database.
     Args:
@@ -187,7 +187,7 @@ def update_username_db(email, new_username):
     finally:
         db.close()
 
-def update_password_db(email, new_password):
+def update_password(email, new_password):
     """
     Updates a user's password in the database.
     Args:

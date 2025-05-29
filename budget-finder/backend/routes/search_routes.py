@@ -5,16 +5,16 @@ retrieve budget owner information, and get public budget data.
 """
 from flask import Blueprint, request, jsonify
 from database_utils import (
-    search_public_budgets_by_keywords,
+    search_budgets,
     get_owner_of_public_budget,
     get_budget_element_amount,
     get_keywords,
-    get_all_budget_elements_for_public_display,
+    get_all_budget_elements,
     get_income_sources,
     get_public_budget_owner_username
 )
 
-search_bp = Blueprint('search', __name__)
+search_bp = Blueprint('search', __name__) # Search Blueprint
 
 @search_bp.route('/api/search_budgets', methods=['POST'])
 def search_budgets_route():
@@ -31,7 +31,7 @@ def search_budgets_route():
     if not keywords or not isinstance(keywords, list):
         return jsonify({'error': "Invalid or missing keywords"}), 400
 
-    results = search_public_budgets_by_keywords(keywords)
+    results = search_budgets(keywords)
     return jsonify({'budgets': results}), 200
 
 @search_bp.route('/api/public_budget_owner')
@@ -84,7 +84,7 @@ def get_public_budget_data_route():
         return jsonify({'error': "Budget element not found or not public"}), 403
 
     keywords = get_keywords("anonymous", owner_email, budget_name)
-    elements = get_all_budget_elements_for_public_display(owner_email, budget_name, path)
+    elements = get_all_budget_elements(owner_email, budget_name, path)
     income_sources = get_income_sources("anonymous", owner_email, budget_name, path)
     return jsonify({
         'amount': amount,
@@ -112,7 +112,6 @@ def public_budget_owner_username():
     data = request.get_json()
     budget_name = data.get('budget_name')
     owner_email = data.get('owner_email')
-
     if not budget_name or not owner_email:
         return jsonify({'error': 'Missing budget name or owner email'}), 400
 

@@ -5,22 +5,22 @@ as well as managing their visibility status.
 """
 from flask import Blueprint, request, jsonify
 from database_utils import (
-    insert_budget_element,
+    create_budget_element,
     get_budget_elements_by_path,
-    delete_budget_element_recursive,
-    update_budget_element_amount_db,
+    delete_budget_element,
+    update_budget_element_amount,
     get_budget_element_amount,
     budget_exists,
     get_budget_element_status,
     get_budget_status,
-    get_element_parent_and_status,
+    get_budget_element_parent_and_status,
     update_budget_element_status,
     set_all_children_private
 )
 from decorators import check_required_token, check_optional_token
 from socket_handler import socketio
 
-element_bp = Blueprint('element', __name__)
+element_bp = Blueprint('element', __name__) # Element Blueprint
 
 @element_bp.route('/api/create_budget_element', methods=['POST'])
 @check_required_token
@@ -53,7 +53,9 @@ def create_budget_element_route(email):
     if not budget_exists(email, budget_name):
         return jsonify({'error': "Budget not found"}), 404
 
-    insert_budget_element(email, budget_name, element_name, amount, path, parent_path)
+    create_budget_element(email, budget_name, element_name, amount, path, parent_path)
+
+    # Socket.io event to notify clients about the budget update
     socketio.emit('budget_updated', {
         'budget_name': budget_name,
         'owner_email': email
@@ -114,7 +116,9 @@ def delete_budget_element_route(email):
     if not path or not budget_name:
         return jsonify({'error': "Missing element path or budget name"}), 400
 
-    delete_budget_element_recursive(email, budget_name, path)
+    delete_budget_element(email, budget_name, path)
+
+    # Socket.io event to notify clients about the budget update
     socketio.emit('budget_updated', {
         'budget_name': budget_name,
         'owner_email': email
@@ -146,8 +150,9 @@ def update_budget_element_amount_route(email):
     if not budget_name or not path or new_amount is None:
         return jsonify({'error': "Missing budget name, element path or new amount"}), 400
 
-    update_budget_element_amount_db(email, budget_name, path, new_amount)
+    update_budget_element_amount(email, budget_name, path, new_amount)
 
+    # Socket.io event to notify clients about the budget update
     socketio.emit('budget_updated', {
         'budget_name': budget_name,
         'owner_email': email
@@ -178,6 +183,7 @@ def get_budget_element_amount_route(requester_email):
     owner_email = data.get('owner_email')
     if not budget_name or not path or not owner_email:
         return jsonify({'error': "Missing required fields"}), 400
+
     amount = get_budget_element_amount(requester_email, owner_email, budget_name, path)
     if amount is None:
         return jsonify({'error': "Budget element not found or access denied"}), 404
@@ -271,7 +277,7 @@ def update_budget_element_status_route(email):
 
         current_path = path
         while True:
-            result = get_element_parent_and_status(email, budget_name, current_path)
+            result = get_budget_element_parent_and_status(email, budget_name, current_path)
             if not result:
                 break
             parent_path, parent_status = result
@@ -284,6 +290,8 @@ def update_budget_element_status_route(email):
             current_path = parent_path
 
     update_budget_element_status(email, budget_name, path, new_status)
+
+    # Socket.io event to notify clients about the budget update
     socketio.emit('budget_updated', {
         'budget_name': budget_name,
         'owner_email': email

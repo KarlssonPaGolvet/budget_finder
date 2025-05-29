@@ -7,14 +7,14 @@ from flask import Blueprint, request, jsonify
 from database_utils import (
     get_user_info,
     get_user_by_username,
-    update_username_db,
-    update_password_db,
+    update_username,
+    update_password,
     get_user_password
 )
 from decorators import check_required_token
 import bcrypt
 
-user_bp = Blueprint('user', __name__)
+user_bp = Blueprint('user', __name__) # User Blueprint
 
 @user_bp.route('/api/get_user_data', methods=['GET'])
 @check_required_token
@@ -56,7 +56,7 @@ def update_username_route(email):
     if get_user_by_username(new_username):
         return jsonify({'error': "Username already taken"}), 400
 
-    update_username_db(email, new_username)
+    update_username(email, new_username)
     return jsonify({'message': "Username updated successfully"}), 200
 
 @user_bp.route('/api/update_password', methods=['PUT'])
@@ -78,8 +78,10 @@ def update_password_route(email):
     old_password = data.get('old_password')
     if not new_password:
         return jsonify({'error': "New password is required"}), 400
+
     if not old_password:
         return jsonify({'error': "Old password is required"}), 400
+
     if new_password == old_password:
         return jsonify({'error': "New password cannot be the same as old password"}), 400
 
@@ -90,5 +92,5 @@ def update_password_route(email):
     if not bcrypt.checkpw(old_password.encode('utf-8'), current_password_hash.encode('utf-8')):
         return jsonify({'error': "Old password is incorrect"}), 400
 
-    update_password_db(email, new_password)
+    update_password(email, new_password)
     return jsonify({'message': "Password updated successfully"}), 200
