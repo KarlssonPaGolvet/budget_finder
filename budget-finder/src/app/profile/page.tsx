@@ -17,7 +17,6 @@ import {
 export default function ProfilePage() {
   const router = useRouter(); // Router for client-side navigation
 
-  const [token, setToken] = useState<string | null>(null); // User authentication token
   const [email, setEmail] = useState<string | null>(null); // User's email
   const [username, setUsername] = useState<string | null>(null); // User's username
   const [newUsername, setNewUsername] = useState(''); // New username input for updating
@@ -30,11 +29,10 @@ export default function ProfilePage() {
   // On mount, retrieve token and fetch user data
   useEffect(() => {
     if (typeof window !== 'undefined') {
-      const storedToken = sessionStorage.getItem('token'); // Get token from session storage
-      setToken(storedToken); 
+      const token = sessionStorage.getItem('token'); // Get token from session storage
 
-      if (storedToken) {
-        getUserData(storedToken) // Fetch user data using the token
+      if (token) {
+        getUserData(token) // Fetch user data using the token
           .then((userData) => {
             setEmail(userData.email);
             setUsername(userData.username);
@@ -49,6 +47,7 @@ export default function ProfilePage() {
 
   // Function to handle user sign out
   const handleSignOut = async () => {
+    const token = sessionStorage.getItem('token'); // Get token from session storage
     setError('');
     setSuccess('');
     if (!token) {

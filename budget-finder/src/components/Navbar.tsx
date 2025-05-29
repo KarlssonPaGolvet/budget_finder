@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { signOut } from '@/utils/api';
+import { socket } from '@/utils/socket';
 
 /**
  * Navbar component for managing navigation and sign-in state
@@ -33,6 +34,9 @@ export default function Navbar() {
       // Call backend to sign out the user, then clear sessionStorage and redirect to sign-in page
       await signOut(token);
       sessionStorage.removeItem('token');
+      if (socket?.connected) {
+        socket.disconnect();
+      }
       router.push('/signin');
     } catch (err: any) {
       console.error('Sign-out failed:', err);

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Navbar from '@/components/Navbar';
 import BudgetHeader from '@/components/budget/BudgetHeader';
@@ -70,7 +70,6 @@ export default function BudgetPage() {
   const [editors, setEditors] = useState<string[]>([]); // State to manage the list of editors for the budget
   const [newViewerEmail, setNewViewerEmail] = useState(''); // State to manage the email input for adding a new viewer
   const [newEditorEmail, setNewEditorEmail] = useState(''); // State to manage the email input for adding a new editor
-  const [addError, setAddError] = useState<string | null>(null); // State to manage any error messages related to adding viewers or editors
 
   const [loading, setLoading] = useState(true); // State to manage the loading state of the component
 
@@ -81,12 +80,22 @@ export default function BudgetPage() {
     const token = sessionStorage.getItem('token'); // Get the token from session storage
     if (!token || !slug || !slug[0]) return;
 
-    const roomId = `${ownerEmail}:${slug[0]}`;
+    let roomId = '';
+
     // Fetching data from the server using the token stored in session storage
     const fetchData = async () => {
       try {
         const { email } = await getUserData(token);
         setOwnerEmail(email); 
+
+        roomId = `${email}:${slug[0]}`;
+        socket.connect();
+        socket.emit('join_budget', {
+          budget_name: slug[0],
+          owner_email: email,
+        });
+
+        socket.on('budget_updated', fetchData); // Listen for budget updates from the server
 
         const { last_updated } = await getLastUpdated(token, slug[0], email);
         setLastUpdated(last_updated);
@@ -121,22 +130,20 @@ export default function BudgetPage() {
     };
     fetchData(); // Call the fetchData function to get the budget data
 
-    socket.connect();
-    socket.emit('join_budget', {
-      budget_name: slug[0],
-      owner_email: ownerEmail,
-    });
-
-    socket.on('budget_updated', fetchData);
-
     return () => {
-      socket.emit('leave_room', roomId);
+      if (roomId) {
+        socket.emit('leave_room', roomId);
+      }
+      socket.off('budget_updated'); // Remove the listener when the component unmounts
       socket.disconnect();
-    };
+      };
   }, [slug, ownerEmail]); // Fetch data when slug changes
 
   // Function to update the last updated timestamp of the budget
-  const handleUpdateTimestamp = async (token: string, budgetName: string) => {
+  const handleUpdateTimestamp = async (budgetName: string) => {
+    const token = sessionStorage.getItem('token'); // Get the token from session storage
+    if (!token) return;
+
     try {
       await updateLastUpdated(token, budgetName); // Update the last updated timestamp
     } catch (err) {
@@ -179,7 +186,7 @@ export default function BudgetPage() {
 
     try {
       await createBudgetElement(token, slug[0], trimmed, amt, childPath, path); // Create a new budget element
-      await handleUpdateTimestamp(token, slug[0]); // Update the last updated timestamp
+      await handleUpdateTimestamp(slug[0]); // Update the last updated timestamp
       const { last_updated } = await getLastUpdated(token, slug[0], ownerEmail); // Get the last updated timestamp
       setLastUpdated(last_updated);
 
@@ -207,7 +214,7 @@ export default function BudgetPage() {
     if (!isNaN(parsed)) {
       try {
         await updateBudgetElementAmount(token, slug[0], path, parsed); // Update the budget element amount
-        await handleUpdateTimestamp(token, slug[0]); // Update the last updated timestamp
+        await handleUpdateTimestamp(slug[0]); // Update the last updated timestamp
         const { last_updated } = await getLastUpdated(token, slug[0], ownerEmail); // Get the last updated timestamp
         setLastUpdated(last_updated);
         setOther(parsed);
@@ -228,7 +235,7 @@ export default function BudgetPage() {
 
     try {
       await deleteBudgetElement(token, slug[0], childPath); // Delete the budget element
-      await handleUpdateTimestamp(token, slug[0]); // Update the last updated timestamp
+      await handleUpdateTimestamp(slug[0]); // Update the last updated timestamp
       const { last_updated } = await getLastUpdated(token, slug[0], ownerEmail); // Get the last updated timestamp
       setLastUpdated(last_updated);
       setElements(elements.filter(el => el.path !== childPath));
@@ -259,7 +266,7 @@ export default function BudgetPage() {
 
     try {
       await replaceKeywords(token, slug[0], keywordArray); // Replace the keywords for the budget
-      await handleUpdateTimestamp(token, slug[0]); // Update the last updated timestamp
+      await handleUpdateTimestamp(slug[0]); // Update the last updated timestamp
       const { last_updated } = await getLastUpdated(token, slug[0], ownerEmail); // Get the last updated timestamp
       setLastUpdated(last_updated);
       setKeywords(keywordArray);
@@ -296,7 +303,7 @@ export default function BudgetPage() {
       const { elements: updatedElements } = await getBudgetElementsByParent(token, slug[0], path, ownerEmail);
       setElements(updatedElements);
 
-      await handleUpdateTimestamp(token, slug[0]); // Update the last updated timestamp
+      await handleUpdateTimestamp(slug[0]); // Update the last updated timestamp
       const { last_updated } = await getLastUpdated(token, slug[0], ownerEmail); // Get the last updated timestamp
       setLastUpdated(last_updated);
 
@@ -319,7 +326,7 @@ export default function BudgetPage() {
 
     try {
       await addIncomeSource(token, slug[0], path, trimmed, amt); // Add a new income source
-      await handleUpdateTimestamp(token, slug[0]); // Update the last updated timestamp
+      await handleUpdateTimestamp(slug[0]); // Update the last updated timestamp
       const { last_updated } = await getLastUpdated(token, slug[0], ownerEmail); // Get the last updated timestamp
       setLastUpdated(last_updated);
       await fetchIncomeSources(token, ownerEmail); // Fetch the updated list of income sources
@@ -340,7 +347,7 @@ export default function BudgetPage() {
 
     try {
       await deleteIncomeSource(token, slug[0], path, name); // Delete the income source
-      await handleUpdateTimestamp(token, slug[0]); // Update the last updated timestamp
+      await handleUpdateTimestamp(slug[0]); // Update the last updated timestamp
       const { last_updated } = await getLastUpdated(token, slug[0], ownerEmail); // Get the last updated timestamp
       setLastUpdated(last_updated);
       await fetchIncomeSources(token, ownerEmail); // Fetch the updated list of income sources

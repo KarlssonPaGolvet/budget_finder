@@ -18,6 +18,8 @@ export default function SignInPage() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
 
+  const [initialCheckDone, setInitialCheckDone] = useState(false);
+  
   // Router for client-side navigation
   const router = useRouter();
 

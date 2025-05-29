@@ -30,7 +30,7 @@ async function request<T>(
   const result = await res.json();
   if (!res.ok) {
     // Handle token invalidation
-    if (res.status === 401 && typeof window !== "undefined") {
+    if (res.status === 401 && typeof window !== "undefined" && token) {
       sessionStorage.removeItem('token');
       window.location.href = "/signin"; /// Redirect to sign-in page 
     }

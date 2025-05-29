@@ -68,7 +68,8 @@ export default function BudgetPageInvited() {
   // Effect to fetch budget data when the component mounts or when the slug or ownerEmail changes
   useEffect(() => {
     const token = sessionStorage.getItem('token'); // Get the token from session storage
-    if (!token || !ownerEmail) return;
+    if (!token || !slug[0] || !ownerEmail) return;
+
     const roomId = `${ownerEmail}:${slug[0]}`; // Unique room ID for the socket connection
 
     // Function to fetch budget data from the API
@@ -111,6 +112,7 @@ export default function BudgetPageInvited() {
 
     // Clean up the socket connection when the component unmounts
     return () => {
+        socket.off('budget_updated', fetchData); // Remove the event listener
         socket.emit('leave_room', roomId); // Clean up on unmount
         socket.disconnect();
     };

@@ -177,9 +177,11 @@ def get_user_info(email):
     """
     with sqlite3.connect(DATABASE) as db:
         cursor = db.cursor()
+        cursor.execute("SELECT * FROM logged_in_users")
+        rows = cursor.fetchall()
         cursor.execute("SELECT email, username FROM users WHERE email = ?", (email,))
         return cursor.fetchone()
-    
+
 def update_username_db(email, new_username):
     """
     Updates a user's username in the database.
@@ -1202,7 +1204,6 @@ def generate_public_budget_snapshot(owner_email, budget_name):
 
     elements = root_elements + children_elements
     income_sources = root_income_sources + children_income_sources
-    print(elements)
     return {
         'budget_name': budget_name,
         'amount': amount,
@@ -1384,9 +1385,6 @@ def delete_viewer(owner_email, budget_name, viewer_email):
     Returns:
         None
     """
-    print("Owner: ", owner_email)
-    print("Budget: ", budget_name)
-    print("Viewer: ", viewer_email)
     with sqlite3.connect(DATABASE) as db:
         cursor = db.cursor()
         cursor.execute("""
