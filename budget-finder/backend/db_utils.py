@@ -177,8 +177,6 @@ def get_user_info(email):
     """
     with sqlite3.connect(DATABASE) as db:
         cursor = db.cursor()
-        cursor.execute("SELECT * FROM logged_in_users")
-        rows = cursor.fetchall()
         cursor.execute("SELECT email, username FROM users WHERE email = ?", (email,))
         return cursor.fetchone()
 
