@@ -123,7 +123,8 @@ export default function BudgetPage() {
         const editorList = await getEditorsForBudget(token, slug[0]);
         setEditors(editorList.editors);
 
-        await fetchIncomeSources(token, email); // Fetch income sources
+        const { income_sources } = await getIncomeSources(token, slug[0], path, email); 
+        setIncomeSources(income_sources);
       } catch (err) {
         console.error(err);
       } finally {
@@ -150,16 +151,6 @@ export default function BudgetPage() {
       await updateLastUpdated(token, budgetName); // Update the last updated timestamp
     } catch (err) {
       console.error('Failed to update timestamp:', err);
-    }
-  };
-
-  // Function to fetch income sources
-  const fetchIncomeSources = async (token: string, email: string) => {
-    try {
-      const { income_sources } = await getIncomeSources(token, slug[0], path, email); // Fetch income sources for the budget element
-      setIncomeSources(income_sources); // Set the income sources state
-    } catch (err) {
-      console.error(err);
     }
   };
 
