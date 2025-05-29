@@ -2,7 +2,7 @@ from flask import Flask
 from flask_cors import CORS
 from socket_handler import socketio
 from routes import register_routes
-from db_utils import init_db
+from database_utils import init_db
 from flask_socketio import join_room
 
 app = Flask(__name__)

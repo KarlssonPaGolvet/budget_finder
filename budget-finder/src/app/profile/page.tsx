@@ -48,8 +48,8 @@ export default function ProfilePage() {
   // Function to handle user sign out
   const handleSignOut = async () => {
     const token = sessionStorage.getItem('token'); // Get token from session storage
-    setError('');
-    setSuccess('');
+    setError(null);
+    setSuccess(null);
     if (!token) {
       setError('No user is logged in'); 
       return;
@@ -67,6 +67,8 @@ export default function ProfilePage() {
 
   // Function to handle username update
   const handleChangeUsername = async () => {
+    setError(null);
+    setSuccess(null);
     if (!newUsername) {
       setError('Please enter a new username');
       return;
@@ -90,8 +92,8 @@ export default function ProfilePage() {
 
   // Function to handle password update
   const handleChangePassword = async () => {
-    setError('');
-    setSuccess('');
+    setError(null);
+    setSuccess(null);
 
     if (!newPassword || !oldPassword) {
       setError('Please enter both old and new passwords');

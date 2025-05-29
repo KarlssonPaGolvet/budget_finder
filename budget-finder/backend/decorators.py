@@ -5,7 +5,7 @@ in the Authorization header.
 """
 from flask import request, jsonify
 from functools import wraps
-from db_utils import get_email_by_token
+from database_utils import get_email_by_token
 
 def check_required_token(func):
     """
