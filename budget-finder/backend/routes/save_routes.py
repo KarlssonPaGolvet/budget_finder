@@ -4,7 +4,7 @@ These routes allow users to save, retrieve, and delete budget snapshots,
 as well as create new budgets from snapshots.
 """
 from flask import Blueprint, request, jsonify
-from db_utils import (
+from database_utils import (
     generate_public_budget_snapshot,
     save_public_budget_snapshot,
     get_all_saved_budgets_for_user,

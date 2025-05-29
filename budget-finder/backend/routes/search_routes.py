@@ -4,7 +4,7 @@ These routes allow users to search for public budgets by keywords,
 retrieve budget owner information, and get public budget data.
 """
 from flask import Blueprint, request, jsonify
-from db_utils import (
+from database_utils import (
     search_public_budgets_by_keywords,
     get_owner_of_public_budget,
     get_budget_element_amount,

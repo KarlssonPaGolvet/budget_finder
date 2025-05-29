@@ -3,7 +3,7 @@ Keyword routes for managing budget keywords.
 These routes allow users to replace and retrieve keywords associated with budgets.
 """
 from flask import Blueprint, request, jsonify
-from db_utils import (
+from database_utils import (
     budget_exists,
     replace_keywords,
     get_keywords

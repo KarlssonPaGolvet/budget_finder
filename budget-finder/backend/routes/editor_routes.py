@@ -6,7 +6,7 @@ and managing income sources within budgets. It ensures that only authorized user
 actions.
 """
 from flask import Blueprint, request, jsonify
-from db_utils import (
+from database_utils import (
     budget_exists,
     is_editor,
     update_budget_status,

@@ -4,7 +4,7 @@ This module provides routes for creating, retrieving, updating, and deleting bud
 as well as managing their visibility status.
 """
 from flask import Blueprint, request, jsonify
-from db_utils import (
+from database_utils import (
     insert_budget_element,
     get_budget_elements_by_path,
     delete_budget_element_recursive,

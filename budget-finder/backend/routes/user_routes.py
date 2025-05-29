@@ -4,7 +4,7 @@ updating usernames and passwords.
 This module provides endpoints for authenticated users to manage their account details.
 """
 from flask import Blueprint, request, jsonify
-from db_utils import (
+from database_utils import (
     get_user_info,
     get_user_by_username,
     update_username_db,

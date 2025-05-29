@@ -4,7 +4,7 @@ These routes allow users to add, retrieve, and delete income sources associated 
 budget elements.
 """
 from flask import Blueprint, request, jsonify
-from db_utils import (
+from database_utils import (
     add_income_source,
     get_income_sources,
     delete_income_source

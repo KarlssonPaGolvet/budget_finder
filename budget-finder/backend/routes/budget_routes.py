@@ -5,7 +5,7 @@ retrieving existing budgets, updating their visibility status, and deleting budg
 with their elements.
 """
 from flask import Blueprint, request, jsonify
-from db_utils import (
+from database_utils import (
     get_user_budgets,
     create_budget,
     delete_budget_and_elements,

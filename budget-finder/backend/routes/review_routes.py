@@ -3,7 +3,7 @@ Review routes for managing budget reviews in a Flask application.
 These routes allow users to add, delete, and retrieve reviews for budgets.
 """
 from flask import Blueprint, request, jsonify
-from db_utils import (
+from database_utils import (
     add_budget_review,
     delete_budget_review,
     get_budget_reviews,

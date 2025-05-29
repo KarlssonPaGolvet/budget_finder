@@ -4,7 +4,7 @@ These routes allow users to add or remove viewers and editors for specific budge
 and retrieve lists of budgets, viewers, and editors associated with the authenticated user.
 """
 from flask import Blueprint, request, jsonify
-from db_utils import (
+from database_utils import (
     get_user_by_email,
     add_viewer,
     add_editor,

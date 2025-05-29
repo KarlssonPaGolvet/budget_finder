@@ -3,7 +3,7 @@ Authorization routes for user sign-up, sign-in, and sign-out functionalities.
 This module provides endpoints for user registration, authentication, and session management.
 """
 from flask import Blueprint, request, jsonify
-from db_utils import (
+from database_utils import (
     get_user_by_email,
     get_user_by_username,
     insert_user,

@@ -1,3 +1,6 @@
+"""
+This module initializes the route blueprints for the Flask application.
+"""
 from .authorization_routes import authorization_bp
 from .user_routes import user_bp
 from .budget_routes import budget_bp
