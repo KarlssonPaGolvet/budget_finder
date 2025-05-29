@@ -1,5 +1,6 @@
 """
-
+Initialization module for the database utilities package.
+This module imports all necessary functions from various submodules
 """
 
 from .connection import get_db_connection
