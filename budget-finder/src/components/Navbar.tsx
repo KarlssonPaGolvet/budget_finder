@@ -33,11 +33,11 @@ export default function Navbar() {
     try {
       // Call backend to sign out the user, then clear sessionStorage and redirect to sign-in page
       await signOut(token);
-      sessionStorage.removeItem('token');
+      sessionStorage.removeItem('token'); // Remove token from session storage
       if (socket?.connected) {
-        socket.disconnect();
+        socket.disconnect(); // Disconnect socket if connected, important for real-time features
       }
-      router.push('/signin');
+      router.push('/signin'); // Redirect to sign-in page
     } catch (err: any) {
       console.error('Sign-out failed:', err);
       alert('Sign-out failed: ' + err.message);

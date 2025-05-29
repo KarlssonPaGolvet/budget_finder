@@ -70,7 +70,7 @@ export default function BudgetPageInvited() {
     const token = sessionStorage.getItem('token'); // Get the token from session storage
     if (!token || !slug[0] || !ownerEmail) return;
 
-    const roomId = `${ownerEmail}:${slug[0]}`; // Unique room ID for the socket connection
+    const roomId = `${ownerEmail}:${slug[0]}`; // The room Id for the socket connection
 
     // Function to fetch budget data from the API
     const fetchData = async () => {

@@ -127,10 +127,10 @@ export default function PublicBudgetDisplay() {
     }
 
     // Set up socket connection to listen for budget updates
-    const roomId = `${ownerEmail}:${budgetName}`;
-    socket.connect(); 
+    const roomId = `${ownerEmail}:${budgetName}`; // The room Id for the socket connection
+    socket.connect(); // Connect the socket
 
-    // Join the room for this budget
+    // Join the room for budget updates
     socket.emit('join_budget', {
       budget_name: budgetName,
       owner_email: ownerEmail,
@@ -171,6 +171,8 @@ export default function PublicBudgetDisplay() {
 
     return () => {
       socket.emit('leave_room', roomId); // Leave the room when component unmounts
+      socket.off('review_updated'); // Remove review update listener
+      socket.off('budget_updated'); // Remove budget update listener
       socket.disconnect(); // Disconnect the socket
     };
   }, [slug, ownerEmail]); // Fetch budget data when slug or ownerEmail changes

@@ -88,8 +88,10 @@ export default function BudgetPage() {
         const { email } = await getUserData(token);
         setOwnerEmail(email); 
 
-        roomId = `${email}:${slug[0]}`;
-        socket.connect();
+        roomId = `${email}:${slug[0]}`; // The room Id for the socket connection
+        socket.connect(); // Connect to the socket server
+
+        // Join the budget room using the owner's email and budget name
         socket.emit('join_budget', {
           budget_name: slug[0],
           owner_email: email,
@@ -132,10 +134,10 @@ export default function BudgetPage() {
 
     return () => {
       if (roomId) {
-        socket.emit('leave_room', roomId);
+        socket.emit('leave_room', roomId); // Leave the room when the component unmounts
       }
-      socket.off('budget_updated'); // Remove the listener when the component unmounts
-      socket.disconnect();
+      socket.off('budget_updated'); // Remove the event listener for budget updates
+      socket.disconnect(); // Disconnect the socket when the component unmounts
       };
   }, [slug, ownerEmail]); // Fetch data when slug changes
 
