@@ -71,9 +71,9 @@ CREATE TABLE IF NOT EXISTS budget_keywords (
         REFERENCES budgets(user_email, name)
         ON DELETE CASCADE,
 
-    UNIQUE (user_email, budget_name, keyword), -- avoid duplicates
+    UNIQUE (user_email, budget_name, keyword), 
 
-    CHECK (length(keyword) > 0) -- optional: ensure not empty
+    CHECK (length(keyword) > 0)
 );
 
 CREATE TABLE IF NOT EXISTS income_sources (
@@ -96,13 +96,13 @@ CREATE TABLE IF NOT EXISTS budget_reviews (
     reviewer_email TEXT NOT NULL REFERENCES users(email) ON DELETE CASCADE,
     timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     rating INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5),
-    text TEXT NOT NULL CHECK (length(text) <= 1000), -- 1000 characters max
+    text TEXT NOT NULL CHECK (length(text) <= 1000), 
 
     FOREIGN KEY (owner_email, budget_name)
         REFERENCES budgets(user_email, name)
         ON DELETE CASCADE,
 
-    PRIMARY KEY (owner_email, budget_name, reviewer_email) -- one review per reviewer per budget
+    PRIMARY KEY (owner_email, budget_name, reviewer_email) 
 );
 
 CREATE TABLE IF NOT EXISTS saved_budgets (
