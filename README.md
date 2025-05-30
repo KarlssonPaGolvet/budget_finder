@@ -1,3 +1,17 @@
+# Project Handin (Screencasts)
+
+Project Screencast: https://www.youtube.com/watch?v=rfo3o-mAvp8
+
+Code Screencast: https://www.youtube.com/watch?v=I45HyD8o6ds&t=35s
+
+# Start the program:
+
+Frontend: (Run from budget-finder folder)
+npm run dev
+
+Backend: (Run from backend folder)
+python app.py
+
 # TDDD27 - Project Specification
 
 Budget Finder: A website where you can find and create budgets.
