@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Navbar from '@/components/Navbar';
 import BudgetHeader from '@/components/budget/BudgetHeader';
@@ -78,72 +78,73 @@ export default function BudgetPage() {
 
   const backPath = parentPath ? `/budgets/${parentPath}` : '/budgets'; // Create a back path for the back button
 
+  // Fetching data from the server using the token stored in session storage
+  const fetchData = useCallback(async () => {
+    try {
+      const token = sessionStorage.getItem('token'); // Get the token from session storage
+      if (!token || !slug || !slug[0]) return;
+
+      const { email } = await getUserData(token);
+      setOwnerEmail(email); 
+
+      const { last_updated } = await getLastUpdated(token, slug[0], email);
+      setLastUpdated(last_updated);
+
+      const { amount } = await getBudgetElementAmount(token, slug[0], path, email);
+      setOther(amount);
+
+      const { elements } = await getBudgetElementsByParent(token, slug[0], path, email);
+      setElements(elements);
+
+      const { keywords } = await getKeywords(token, slug[0], email);
+      setKeywords(keywords);
+
+      const { status: budgetStatus } = await getBudgetStatus(token, slug[0]);
+      setBudgetStatus(budgetStatus);
+
+      const { status: elementStatus } = await getBudgetElementStatus(token, slug[0], path);
+      setElementStatus(elementStatus);
+
+      const viewerList = await getViewersForBudget(token, slug[0]);
+      setViewers(viewerList.viewers);
+
+      const editorList = await getEditorsForBudget(token, slug[0]);
+      setEditors(editorList.editors);
+
+      const { income_sources } = await getIncomeSources(token, slug[0], path, email); 
+      setIncomeSources(income_sources);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setLoading(false); // Set loading to false after all data is fetched
+    }
+  }, [slug]); // Dependency array to re-fetch data when slug changes
+
   // Fetching the budget data when the component mounts or when the slug changes
   useEffect(() => {
     const token = sessionStorage.getItem('token'); // Get the token from session storage
     if (!token || !slug || !slug[0]) return;
 
-    let roomId = '';
+    const roomId = `${ownerEmail}:${slug[0]}`; // The room Id for the socket connection
+    socket.connect(); // Connect to the socket server
 
-    // Fetching data from the server using the token stored in session storage
-    const fetchData = async () => {
-      try {
-        const { email } = await getUserData(token);
-        setOwnerEmail(email); 
+    // Join the budget room using the owner's email and budget name
+    socket.emit('join_budget', {
+      budget_name: slug[0],
+      owner_email: ownerEmail,
+    });
 
-        roomId = `${email}:${slug[0]}`; // The room Id for the socket connection
-        socket.connect(); // Connect to the socket server
+    socket.off('budget_updated', fetchData);
+    socket.on('budget_updated', fetchData); // Listen for budget updates from the server
 
-        // Join the budget room using the owner's email and budget name
-        socket.emit('join_budget', {
-          budget_name: slug[0],
-          owner_email: email,
-        });
-
-        socket.on('budget_updated', fetchData); // Listen for budget updates from the server
-
-        const { last_updated } = await getLastUpdated(token, slug[0], email);
-        setLastUpdated(last_updated);
-
-        const { amount } = await getBudgetElementAmount(token, slug[0], path, email);
-        setOther(amount);
-
-        const { elements } = await getBudgetElementsByParent(token, slug[0], path, email);
-        setElements(elements);
-
-        const { keywords } = await getKeywords(token, slug[0], email);
-        setKeywords(keywords);
-
-        const { status: budgetStatus } = await getBudgetStatus(token, slug[0]);
-        setBudgetStatus(budgetStatus);
-
-        const { status: elementStatus } = await getBudgetElementStatus(token, slug[0], path);
-        setElementStatus(elementStatus);
-
-        const viewerList = await getViewersForBudget(token, slug[0]);
-        setViewers(viewerList.viewers);
-
-        const editorList = await getEditorsForBudget(token, slug[0]);
-        setEditors(editorList.editors);
-
-        const { income_sources } = await getIncomeSources(token, slug[0], path, email); 
-        setIncomeSources(income_sources);
-      } catch (err) {
-        console.error(err);
-      } finally {
-        setLoading(false); // Set loading to false after all data is fetched
-      }
-    };
     fetchData(); // Call the fetchData function to get the budget data
 
     return () => {
-      if (roomId) {
-        socket.emit('leave_room', roomId); // Leave the room when the component unmounts
-      }
       socket.off('budget_updated'); // Remove the event listener for budget updates
+      socket.emit('leave_room', roomId); // Leave the room when the component unmounts
       socket.disconnect(); // Disconnect the socket when the component unmounts
       };
-  }, [slug, ownerEmail]); // Fetch data when slug changes
+  }, [slug, ownerEmail, fetchData]); // Fetch data when slug changes
 
   // Function to update the last updated timestamp of the budget
   const handleUpdateTimestamp = async (budgetName: string) => {
