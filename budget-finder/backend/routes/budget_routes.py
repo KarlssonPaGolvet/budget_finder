@@ -110,14 +110,14 @@ def update_budget_status_route(email):
 
     return jsonify({'message': f"Status updated to {new_status} successfully"}), 200
 
-@budget_bp.route('/api/get_budget_status', methods=['POST'])
+@budget_bp.route('/api/get_budget_status', methods=['GET'])
 @check_required_token
 def get_budget_status_route(email):
     """
     Retrieves the visibility status (public/private) of a specific budget.
     Requires:
         'Authorization' header with a valid token.
-        JSON body with:
+        Query parameters:
             - 'budget_name': Name of the budget.
     Returns:
         200 OK: The current visibility status of the budget.
@@ -125,7 +125,7 @@ def get_budget_status_route(email):
         401 Unauthorized: If the token is invalid.
         404 Not Found: If the budget does not exist.
     """
-    budget_name = request.get_json().get('budget_name')
+    budget_name = request.args.get('budget_name')
     if not budget_name:
         return jsonify({'error': "Missing budget name"}), 400
 

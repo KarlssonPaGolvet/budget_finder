@@ -165,7 +165,7 @@ export default function BudgetsPage() {
     setViewerBudgets(viewerBudgets.filter(([name, email]) => !(name === budgetName && email === ownerEmail)));
     setRefreshFlag(prev => prev + 1);
   } catch (err) {
-    alert("Failed to leave viewer role.");
+    alert("Failed to leave viewer role."); // Shoould never happen
     console.error(err);
   }
 };
@@ -180,7 +180,7 @@ const handleLeaveEditor = async (budgetName: string, ownerEmail: string) => {
     setEditorBudgets(editorBudgets.filter(([name, email]) => !(name === budgetName && email === ownerEmail)));
     setRefreshFlag(prev => prev + 1);
   } catch (err) {
-    alert("Failed to leave editor role.");
+    alert("Failed to leave editor role."); // Should never happen
     console.error(err);
   }
 };
@@ -335,7 +335,7 @@ const handleLeaveEditor = async (budgetName: string, ownerEmail: string) => {
                             !(b.original_budget_name === sb.original_budget_name && b.original_owner_email === sb.original_owner_email) 
                           ));
                         } catch (err) {
-                          alert("Failed to delete saved budget.");
+                          alert("Failed to delete saved budget."); // Should never happen
                         }
                       }}
                       className="text-red-500 hover:text-red-700"

@@ -50,14 +50,14 @@ def replace_keywords_route(email):
     except ValueError as e:
         return jsonify({'error': str(e)}), 400
 
-@keyword_bp.route('/api/get_keywords', methods=['POST'])
+@keyword_bp.route('/api/get_keywords', methods=['GET'])
 @check_optional_token
 def get_keywords_route(requester_email):
     """
     Retrieves the keywords associated with a specific budget.
     Requires:
         'Authorization' header with optional token.
-        JSON body with:
+        Query parameters:
             - 'budget_name': Name of the budget.
             - 'owner_email': Email of the budget owner.
     Returns:
@@ -66,10 +66,10 @@ def get_keywords_route(requester_email):
         401 Unauthorized: If the token is invalid.
         404 Not Found: If the budget does not exist.
     """
-    data = request.get_json()
-    budget_name = data.get('budget_name')
-    owner_email = data.get('owner_email')
+    budget_name = request.args.get('budget_name')
+    owner_email = request.args.get('owner_email')
     if not budget_name or not owner_email:
         return jsonify({'error': "Missing budget name or owner email"}), 400
 
-    return jsonify({'message': "Keywords retrieved successfully", 'keywords': get_keywords(requester_email, owner_email, budget_name)}), 200
+    keywords = get_keywords(requester_email, owner_email, budget_name)
+    return jsonify({'message': "Keywords retrieved successfully", 'keywords': keywords}), 200

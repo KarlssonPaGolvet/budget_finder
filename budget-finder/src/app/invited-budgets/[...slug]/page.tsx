@@ -59,6 +59,7 @@ export default function BudgetPageInvited() {
   const [lastUpdated, setLastUpdated] = useState<string | null>(null); // State to manage the last updated timestamp of the budget element
   const [budgetStatus, setBudgetStatus] = useState<'public' | 'private'>('private'); // State to manage the status of the budget
   const [elementStatus, setElementStatus] = useState<'public' | 'private'>('private'); // State to manage the status of a budget element
+  const [statusError, setStatusError] = useState<string | null>(null); // State to manage any error messages related to the budget status
   const [elementError, setElementError] = useState(''); // State to manage any error messages related to budget elements
 
   const [loading, setLoading] = useState(true); // State to manage the loading state of the component
@@ -242,12 +243,13 @@ export default function BudgetPageInvited() {
       socket.emit('budget_updated', { budget_name: slug[0], owner_email: ownerEmail });
     } catch (err) {
       console.error(err);
-      alert('Failed to update keywords.');
+      setKeywordError('Failed to update keywords. Please try again.');
     }
   };
 
   // Function to handle toggling the status of the budget element
   const handleToggleStatus = async () => {
+    setStatusError(null); // Reset any previous status error
     const token = sessionStorage.getItem('token'); // Get the token from session storage
     if (!token) return;
   
@@ -274,9 +276,9 @@ export default function BudgetPageInvited() {
   
       // Socket event to notify other clients about the budget update
       socket.emit('budget_updated', { budget_name: slug[0], owner_email: ownerEmail });
-    } catch (err) {
+    } catch (err: any) {
       console.error(err);
-      alert('Failed to update status.');
+      setStatusError(err.message || 'Failed to update status.'); // Set the error message if the update fails
     }
   };
 
@@ -359,6 +361,7 @@ export default function BudgetPageInvited() {
             lastUpdated={lastUpdated}
             elementStatus={elementStatus}
             handleToggleStatus={isReadonly ? () => {} : handleToggleStatus}
+            statusError={statusError}
           />
 
           {/* Amount section to display and update the budgeted amount */}

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState, useRef } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Navbar from '@/components/Navbar';
 import BudgetHeader from '@/components/budget/BudgetHeader';
@@ -41,12 +41,12 @@ import { socket } from '@/utils/socket';
  * It fetches data from the server and manages the state of the budget page.
  */
 export default function BudgetPage() {
-  const { slug } = useParams(); // Extracting an array from the URL parameters
+  //const { slug } = useParams(); // Extracting an array from the URL parameters
+  const slug = useParams().slug as string[]; // Get the slug from the URL parameters
   const router = useRouter(); // Router for navigation
-
-  const path = Array.isArray(slug) ? slug.join('/') : slug; // Extract the path from slug
-  const currentName = Array.isArray(slug) ? slug[slug.length - 1] : slug; // Extract the current name from slug
-  const parentPath = Array.isArray(slug) && slug.length > 1 ? slug.slice(0, -1).join('/') : null; // Extract the parent path from slug
+  const path = slug.join('/'); // Extract the path from slug
+  const currentName = slug[slug.length - 1]; // Extract the current name from slug
+  const parentPath = slug.length > 1 ? slug.slice(0, -1).join('/') : null; // Extract the parent path from slug
 
   // State variables to manage the budget data and UI
   const [Other, setOther] = useState<number>(0); // The top level amount of the budget
@@ -59,6 +59,7 @@ export default function BudgetPage() {
   const [keywordError, setKeywordError] = useState(''); // State to manage any error messages related to keywords
   const [budgetStatus, setBudgetStatus] = useState<'public' | 'private'>('private'); // State to manage the status of the budget
   const [elementStatus, setElementStatus] = useState<'public' | 'private'>('private'); // State to manage the status of the budget element
+  const [statusError, setStatusError] = useState<string | null>(null); // State to manage any error messages related to the status of the budget element
   const [elementError, setElementError] = useState(''); // State to manage any error messages related to adding a new element
   const [incomeSources, setIncomeSources] = useState<{ source_name: string; amount: number }[]>([]); // State to manage income sources for the budget element
   const [incomeName, setIncomeName] = useState(''); // State to manage the name of a new income source
@@ -70,6 +71,8 @@ export default function BudgetPage() {
   const [editors, setEditors] = useState<string[]>([]); // State to manage the list of editors for the budget
   const [newViewerEmail, setNewViewerEmail] = useState(''); // State to manage the email input for adding a new viewer
   const [newEditorEmail, setNewEditorEmail] = useState(''); // State to manage the email input for adding a new editor
+  const [addEditorError, setAddEditorError] = useState<string | null>(null); // State to manage any error messages related to adding viewers
+  const [addViewerError, setAddViewerError] = useState<string | null>(null); // State to manage any error messages related to adding editors
 
   const [loading, setLoading] = useState(true); // State to manage the loading state of the component
 
@@ -270,12 +273,13 @@ export default function BudgetPage() {
       socket.emit('budget_updated', { budget_name: slug[0], owner_email: ownerEmail });
     } catch (err) {
       console.error(err);
-      alert('Failed to update keywords.');
+      setKeywordError('Failed to update keywords. Try again.');
     }
   };
 
   // Function to handle toggling the status of the budget element
   const handleToggleStatus = async () => {
+    setStatusError(null); // Reset any previous error message
     const token = sessionStorage.getItem('token'); // Get the token from session storage
     if (!token) return;
 
@@ -302,9 +306,9 @@ export default function BudgetPage() {
 
       // Socket event to notify other clients about the budget update
       socket.emit('budget_updated', { budget_name: slug[0], owner_email: ownerEmail });
-    } catch (err) {
+    } catch (err: any) {
       console.error(err);
-      alert('Failed to update status.');
+      setStatusError(err.message || 'Failed to update status.'); // Set an error message if the status update fails
     }
   };
 
@@ -322,7 +326,8 @@ export default function BudgetPage() {
       await handleUpdateTimestamp(slug[0]); // Update the last updated timestamp
       const { last_updated } = await getLastUpdated(token, slug[0], ownerEmail); // Get the last updated timestamp
       setLastUpdated(last_updated);
-      await fetchIncomeSources(token, ownerEmail); // Fetch the updated list of income sources
+      const { income_sources } = await getIncomeSources(token, slug[0], path, ownerEmail); 
+      setIncomeSources(income_sources);
       setIncomeName('');
       setIncomeAmount('');
 
@@ -343,7 +348,8 @@ export default function BudgetPage() {
       await handleUpdateTimestamp(slug[0]); // Update the last updated timestamp
       const { last_updated } = await getLastUpdated(token, slug[0], ownerEmail); // Get the last updated timestamp
       setLastUpdated(last_updated);
-      await fetchIncomeSources(token, ownerEmail); // Fetch the updated list of income sources
+      const { income_sources } = await getIncomeSources(token, slug[0], path, ownerEmail); 
+      setIncomeSources(income_sources);
 
       // Socket event to notify other clients about the budget update
       socket.emit('budget_updated', { budget_name: slug[0], owner_email: ownerEmail });
@@ -354,6 +360,8 @@ export default function BudgetPage() {
   
   // Function to handle adding a new viewer to the budget
   const handleAddViewer = async () => {
+    setAddViewerError(null); // Reset any previous error message
+    setAddEditorError(null); // Reset any previous error message
     const token = sessionStorage.getItem('token'); // Get the token from session storage
     if (!token || !newViewerEmail.trim()) return;
 
@@ -361,14 +369,15 @@ export default function BudgetPage() {
       await addViewer(token, slug[0], newViewerEmail.trim()); // Add a new viewer to the budget
       setViewers(prev => [...prev, newViewerEmail.trim()]);
       setNewViewerEmail('');
-      setAddError(null);
     } catch (err: any) {
-      setAddError(err.message || 'Failed to add viewer');
+      setAddViewerError(err.message || 'Failed to add viewer');
     }
   };
 
   // Function to handle adding a new editor to the budget
   const handleAddEditor = async () => {
+    setAddViewerError(null); // Reset any previous error message
+    setAddEditorError(null); // Reset any previous error message
     const token = sessionStorage.getItem('token'); // Get the token from session storage
     if (!token || !newEditorEmail.trim()) return;
 
@@ -376,9 +385,8 @@ export default function BudgetPage() {
       await addEditor(token, slug[0], newEditorEmail.trim()); // Add a new editor to the budget
       setEditors(prev => [...prev, newEditorEmail.trim()]);
       setNewEditorEmail('');
-      setAddError(null);
     } catch (err: any) {
-      setAddError(err.message || 'Failed to add editor');
+      setAddEditorError(err.message || 'Failed to add editor');
     }
   };
 
@@ -442,6 +450,7 @@ export default function BudgetPage() {
             lastUpdated={lastUpdated}
             elementStatus={elementStatus}
             handleToggleStatus={handleToggleStatus}
+            statusError ={statusError}
           />
           
           {/* Amount section to display and update the budgeted amount */}
@@ -535,6 +544,7 @@ export default function BudgetPage() {
                 Add viewer
               </button>
             </div>
+            {addViewerError && <p className="text-red-500 mt-2">{addViewerError}</p>} {/* Display any error messages */}
           </div>
 
           {/* Editors section to handle who can view and edit the budget (Including private parts) */}
@@ -569,7 +579,7 @@ export default function BudgetPage() {
                 )}
               </tbody>
             </table>
-            <div className="flex items-center mb-10 gap-2">
+            <div className="flex items-center gap-2">
               <input
                 type="email"
                 placeholder="Enter editor email"
@@ -583,6 +593,9 @@ export default function BudgetPage() {
               >
                 Add editor
               </button>
+            </div>
+            <div className="mt-2 mb-10">
+              {addEditorError && <p className="text-red-500">{addEditorError}</p>} {/* Display any error messages */}
             </div>
           </div>
         </div>

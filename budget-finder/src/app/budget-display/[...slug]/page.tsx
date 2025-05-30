@@ -27,23 +27,21 @@ import {
 } from '@/utils/api';
 import { socket } from '@/utils/socket'; 
 
-/**
+/**s
  * PublicBudgetDisplay component displays a public budget's details.
  * It fetches budget data based on the URL slug and owner email,
  * allowing users to view expenditures, income sources, and reviews.
  */
 export default function PublicBudgetDisplay() {
-  const params = useParams(); // Get the URL parameters 
   const searchParams = useSearchParams(); // Get the search parameters from the URL
   const query = searchParams.get('q'); // Get the search query from the URL
   const textareaRef = useRef<HTMLTextAreaElement>(null); // Reference for the review textarea
   const router = useRouter(); // Router for client-side navigation
 
-  const slug = params.slug; // Get the slug from the URL parameters
-  const slugArray = Array.isArray(slug) ? slug : [slug]; // Ensure slug is an array
-  const path = `${slugArray.join('/')}`; // Join the slug parts to form the full path
-  const currentName = slugArray[slugArray.length - 1]; // Get the current budget element name
-  const budgetName = slugArray[0]; // Get the budget name
+  const slug = useParams().slug as string[]; // Get the slug from the URL parameters
+  const path = `${slug.join('/')}`; // Join the slug parts to form the full path
+  const currentName = slug[slug.length - 1]; // Get the current budget element name
+  const budgetName = slug[0]; // Get the budget name
 
   const [isSignedIn, setIsSignedIn] = useState(false); // User sign-in state
   const [userEmail, setUserEmail] = useState<string | null>(null); // State for user's email
@@ -73,6 +71,7 @@ export default function PublicBudgetDisplay() {
   const isOwner = userEmail === ownerEmail; // Check if the current user is the owner of the budget
   const [saving, setSaving] = useState(false); // State to track if the budget is being saved
   const [saveSuccess, setSaveSuccess] = useState(false); // State to track if the budget was saved successfully
+  const [saveFailed, setSaveFailed] = useState(false); // State to track if saving the budget failed
 
   // Effect hook to load budget data on mount and when slug or ownerEmail changes
   useEffect(() => {
@@ -205,6 +204,8 @@ export default function PublicBudgetDisplay() {
 
   // Function to handle saving the budget
   const handleSaveBudget = async () => {
+    setSaveFailed(false); // Reset save failed state
+    setSaveSuccess(false); // Reset save success state
     const token = sessionStorage.getItem('token'); // Get the token from session storage
     if (!token || !budgetName || !ownerEmail) return;
     setSaving(true); // Set saving state to true
@@ -214,7 +215,8 @@ export default function PublicBudgetDisplay() {
       setTimeout(() => setSaveSuccess(false), 3000); // Temporary success message
     } catch (e) {
       console.error("Failed to save budget", e);
-      alert("Could not save budget. Please try again.");
+      setSaveFailed(true);
+      setTimeout(() => setSaveFailed(false), 3000); // Temporary failure message
     } finally {
       setSaving(false); // Reset saving state
     }
@@ -236,7 +238,7 @@ export default function PublicBudgetDisplay() {
       setAverageRating(avg);
     } catch (err) {
       console.error(err);
-      alert("Failed to delete your review.");
+      alert("Failed to delete your review."); // Should never happen
     } finally {
       setDeletingReview(false);
     }
@@ -274,11 +276,11 @@ export default function PublicBudgetDisplay() {
               )}
 
               {/* Navigation links for back navigation */}
-              {slugArray.length > 1 ? (
+              {slug.length > 1 ? (
                 <div className="flex justify-start gap-4 mb-4">
                   {/* Back button to navigate to the previous page */}
                   <button
-                    onClick={() => router.push(`/budget-display/${slugArray.slice(0, -1).join('/')}${query
+                    onClick={() => router.push(`/budget-display/${slug.slice(0, -1).join('/')}${query
                           ? `?q=${encodeURIComponent(query)}&owner_email=${encodeURIComponent(ownerEmail || '')}`
                           : `?owner_email=${encodeURIComponent(ownerEmail || '')}`}`)}
                     className="text-blue-600 hover:underline"
@@ -373,6 +375,9 @@ export default function PublicBudgetDisplay() {
                   </button>
                   {saveSuccess && (
                     <p className="text-green-600 text-sm mt-1">Budget saved to your account!</p>
+                  )}
+                  {saveFailed && (
+                    <p className="text-red-600 text-sm mt-1">Failed to save budget. Try again!</p>
                   )}
                 </div>
               )}

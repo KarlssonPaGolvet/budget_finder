@@ -34,34 +34,12 @@ def search_budgets_route():
     results = search_budgets(keywords)
     return jsonify({'budgets': results}), 200
 
-@search_bp.route('/api/public_budget_owner')
-def public_budget_owner():
-    """
-    Retrieves the email of the owner of a public budget.
-    Requires:
-        Query parameters:
-            - 'budget_name': Name of the budget.
-    Returns:
-        200 OK: If the budget exists and is public, returns the owner's email.
-        400 Bad Request: If required fields are missing.
-        404 Not Found: If the budget is not found or not public.
-    """
-    budget_name = request.args.get('budget_name')
-    if not budget_name:
-        return jsonify({'error': 'Missing budget name'}), 400
-
-    owner_email = get_owner_of_public_budget(budget_name)
-    if not owner_email:
-        return jsonify({'error': 'Budget not found or not public'}), 404
-
-    return jsonify({'email': owner_email}), 200
-
-@search_bp.route('/api/get_public_budget_data', methods=['POST'])
+@search_bp.route('/api/get_public_budget_data', methods=['GET'])
 def get_public_budget_data_route():
     """
     Retrieves data for a public budget, including its elements and income sources.
     Requires:
-        JSON body with:
+        Query parameters:
             - 'budget_name': Name of the budget.
             - 'path': Path of the budget element.
     Returns:
@@ -69,9 +47,8 @@ def get_public_budget_data_route():
         400 Bad Request: If required fields are missing.
         403 Forbidden: If the budget is not public or the user does not have access.
     """
-    data = request.get_json()
-    budget_name = data.get('budget_name')
-    path = data.get('path')
+    budget_name = request.args.get('budget_name')
+    path = request.args.get('path')
     if not budget_name or not path:
         return jsonify({'error': "Missing budget name or path"}), 400
 
@@ -96,12 +73,34 @@ def get_public_budget_data_route():
         'income_sources': [{'source_name': s, 'amount': a} for s, a in income_sources]
     }), 200
 
-@search_bp.route('/api/public_budget_owner_username', methods=['POST'])
+@search_bp.route('/api/public_budget_owner', methods=['GET'])
+def public_budget_owner():
+    """
+    Retrieves the email of the owner of a public budget.
+    Requires:
+        Query parameter:
+            - 'budget_name': Name of the budget.
+    Returns:
+        200 OK: If the budget exists and is public, returns the owner's email.
+        400 Bad Request: If required fields are missing.
+        404 Not Found: If the budget is not found or not public.
+    """
+    budget_name = request.args.get('budget_name')
+    if not budget_name:
+        return jsonify({'error': 'Missing budget name'}), 400
+
+    owner_email = get_owner_of_public_budget(budget_name)
+    if not owner_email:
+        return jsonify({'error': 'Budget not found or not public'}), 404
+
+    return jsonify({'email': owner_email}), 200
+
+@search_bp.route('/api/public_budget_owner_username', methods=['GET'])
 def public_budget_owner_username():
     """
     Returns the username of the owner of a public budget.
     Requires:
-        JSON body with:
+        Query parameters:
             - 'budget_name': Name of the budget.
             - 'owner_email': Email of the budget owner.
     Returns:
@@ -109,9 +108,8 @@ def public_budget_owner_username():
         400 Bad Request: If required fields are missing.
         404 Not Found: If the budget is not found or not public.
     """
-    data = request.get_json()
-    budget_name = data.get('budget_name')
-    owner_email = data.get('owner_email')
+    budget_name = request.args.get('budget_name')
+    owner_email = request.args.get('owner_email')
     if not budget_name or not owner_email:
         return jsonify({'error': 'Missing budget name or owner email'}), 400
 

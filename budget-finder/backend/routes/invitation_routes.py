@@ -119,7 +119,7 @@ def get_budgets_for_editor_route(email):
     budgets = get_budgets_for_editor(email)
     return jsonify({'budgets': budgets}), 200
 
-@invitation_bp.route('/api/get_viewers', methods=['POST'])
+@invitation_bp.route('/api/get_viewers', methods=['GET'])
 @check_required_token
 def get_viewers_route(email):
     """
@@ -134,21 +134,20 @@ def get_viewers_route(email):
         401 Unauthorized: If the token is invalid.
         404 Not Found: If the budget does not exist.
     """
-    data = request.get_json()
-    budget_name = data.get('budget_name')
+    budget_name = request.args.get('budget_name')
     if not budget_name:
         return jsonify({'error': "Missing budget name"}), 400
     viewers = get_viewers_for_budget(email, budget_name)
     return jsonify({'viewers': viewers}), 200
 
-@invitation_bp.route('/api/get_editors', methods=['POST'])
+@invitation_bp.route('/api/get_editors', methods=['GET'])
 @check_required_token
 def get_editors_route(email):
     """
     Retrieves all editors for a specific budget.
     Requires:
         'Authorization' header with a valid token.
-        JSON body with:
+        Query parameter:
             - 'budget_name': Name of the budget.
     Returns:
         200 OK: A list of editors for the budget.
@@ -156,8 +155,7 @@ def get_editors_route(email):
         401 Unauthorized: If the token is invalid.
         404 Not Found: If the budget does not exist.
     """
-    data = request.get_json()
-    budget_name = data.get('budget_name')
+    budget_name = request.args.get('budget_name')
     if not budget_name:
         return jsonify({'error': "Missing budget name"}), 400
 

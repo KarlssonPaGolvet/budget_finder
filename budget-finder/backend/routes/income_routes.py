@@ -49,14 +49,14 @@ def add_income_source_route(email):
     }, to=f'{email}:{budget_name}')
     return jsonify({'message': "Income source added successfully"}), 201
 
-@income_bp.route('/api/get_income_sources', methods=['POST'])
+@income_bp.route('/api/get_income_sources', methods=['GET'])
 @check_optional_token
 def get_income_sources_route(requester_email):
     """
     Retrieves all income sources for a specific budget element.
     Requires:
         'Authorization' header with optional token.
-        JSON body with:
+        Query parameters:
             - 'budget_name': Name of the budget.
             - 'path': Path of the budget element.
             - 'owner_email': Email of the budget owner.
@@ -66,10 +66,9 @@ def get_income_sources_route(requester_email):
         401 Unauthorized: If the token is invalid.
         404 Not Found: If the budget or element does not exist.
     """
-    data = request.get_json()
-    budget_name = data.get('budget_name')
-    path = data.get('path')
-    owner_email = data.get('owner_email')
+    budget_name = request.args.get('budget_name')
+    path = request.args.get('path')
+    owner_email = request.args.get('owner_email')
     if not budget_name or not path or not owner_email:
         return jsonify({'error': "Missing required fields"}), 400
 

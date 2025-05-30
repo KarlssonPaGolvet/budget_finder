@@ -7,6 +7,7 @@ interface BudgetHeaderProps {
   elementStatus: 'public' | 'private';
   handleToggleStatus: () => void;
   readonly?: boolean;
+  statusError?: string | null;
 }
 
 /**
@@ -23,6 +24,7 @@ const BudgetHeader: React.FC<BudgetHeaderProps> = ({
   elementStatus,
   handleToggleStatus,
   readonly = false,
+  statusError = null
 }) => {
   return (
     <>
@@ -47,6 +49,7 @@ const BudgetHeader: React.FC<BudgetHeaderProps> = ({
           >
             {elementStatus}
           </button>
+          {statusError && <p className="text-red-500 text-xs mt-2">{statusError}</p>} {/* Display any error messages */}
         </div>
       )}
     </>

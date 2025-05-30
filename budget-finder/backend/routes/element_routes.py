@@ -63,7 +63,7 @@ def create_budget_element_route(email):
 
     return jsonify({'message': "Budget element created successfully"}), 201
 
-@element_bp.route('/api/get_budget_elements_by_parent', methods=['POST'])
+@element_bp.route('/api/get_budget_elements_by_parent', methods=['GET'])
 @check_optional_token
 def get_elements_by_parent_route(requester_email):
     """
@@ -72,7 +72,7 @@ def get_elements_by_parent_route(requester_email):
         'Authorization' header with optional token.
         JSON body with:
             - 'budget_name': Name of the budget.
-            - 'parent_path': Path of the parent element.
+            - 'parent_path': Path of the parent element (can be empty).
             - 'owner_email': Email of the budget owner.
     Returns:
         200 OK: If the elements were retrieved successfully.
@@ -80,12 +80,14 @@ def get_elements_by_parent_route(requester_email):
         401 Unauthorized: If the token is invalid.
         404 Not Found: If the specified budget does not exist.
     """
-    data = request.get_json()
-    budget_name = data.get('budget_name')
-    parent_path = data.get('parent_path')
-    owner_email = data.get('owner_email')
+    budget_name = request.args.get('budget_name')
+    parent_path = request.args.get('parent_path')
+    owner_email = request.args.get('owner_email')
     if not budget_name or parent_path is None or not owner_email:
         return jsonify({'error': "Missing budget name, parent path, or owner email"}), 400
+
+    if parent_path == "":
+        parent_path = None
 
     elements = get_budget_elements_by_path(requester_email, owner_email, budget_name, parent_path)
     return jsonify({'message': "Budget elements retrieved successfully", 'elements': [
@@ -160,14 +162,14 @@ def update_budget_element_amount_route(email):
 
     return jsonify({'message': f"Amount for budget element '{path}' updated successfully"}), 200
 
-@element_bp.route('/api/get_budget_element_amount', methods=['POST'])
+@element_bp.route('/api/get_budget_element_amount', methods=['GET'])
 @check_optional_token
 def get_budget_element_amount_route(requester_email):
     """
     Retrieves the amount assigned to a specific budget element.
     Requires:
         'Authorization' header with optional token.
-        JSON body with:
+        Query parameters:
             - 'budget_name': Name of the budget.
             - 'path': Path of the budget element.
             - 'owner_email': Email of the budget owner.
@@ -177,10 +179,9 @@ def get_budget_element_amount_route(requester_email):
         401 Unauthorized: If the token is invalid.
         404 Not Found: If the budget or element does not exist.
     """
-    data = request.get_json()
-    budget_name = data.get('budget_name')
-    path = data.get('path')
-    owner_email = data.get('owner_email')
+    budget_name = request.args.get('budget_name')
+    path = request.args.get('path')
+    owner_email = request.args.get('owner_email')
     if not budget_name or not path or not owner_email:
         return jsonify({'error': "Missing required fields"}), 400
 
@@ -190,14 +191,14 @@ def get_budget_element_amount_route(requester_email):
 
     return jsonify({'message': "Budget element amount retrieved successfully", 'amount': amount}), 200
 
-@element_bp.route('/api/get_budget_element_status', methods=['POST'])
+@element_bp.route('/api/get_budget_element_status', methods=['GET'])
 @check_required_token
 def get_budget_element_status_route(email):
     """
     Retrieves the visibility status (public/private) of a specific budget element.
     Requires:
         'Authorization' header with a valid token.
-        JSON body with:
+        Query parameters:
             - 'budget_name': Name of the budget.
             - 'path': Path of the budget element.
     Returns:
@@ -206,9 +207,8 @@ def get_budget_element_status_route(email):
         401 Unauthorized: If the token is invalid.
         404 Not Found: If the budget or element does not exist.
     """
-    data = request.get_json()
-    budget_name = data.get('budget_name')
-    path = data.get('path')
+    budget_name = request.args.get('budget_name')
+    path = request.args.get('path')
     if not budget_name or not path:
         return jsonify({'error': "Missing budget name or element path"}), 400
 
@@ -218,13 +218,12 @@ def get_budget_element_status_route(email):
 
     return jsonify({'message': "Successfully retrieved budget element status", 'status': status}), 200
 
-@element_bp.route('/api/get_budget_element_status_from_email', methods=['POST'])
+@element_bp.route('/api/get_budget_element_status_from_email', methods=['GET'])
 def get_budget_element_status_from_email_route():
     """
     Retrieves the visibility status (public/private) of a specific budget element.
     Requires:
-        'Authorization' header with a valid token.
-        JSON body with:
+        Query parameters:
             - 'budget_name': Name of the budget.
             - 'path': Path of the budget element.
     Returns:
@@ -233,10 +232,9 @@ def get_budget_element_status_from_email_route():
         401 Unauthorized: If the token is invalid.
         404 Not Found: If the budget or element does not exist.
     """
-    data = request.get_json()
-    email = data.get('email')
-    budget_name = data.get('budget_name')
-    path = data.get('path')
+    email = request.args.get('email')
+    budget_name = request.args.get('budget_name')
+    path = request.args.get('path')
     if not budget_name or not path or not email:
         return jsonify({'error': "Missing budget name or element path"}), 400
 

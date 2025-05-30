@@ -2,7 +2,6 @@
 
 import React, { useEffect, useState } from 'react';
 import { useParams, useSearchParams, useRouter } from 'next/navigation';
-import Link from 'next/link';
 import BudgetHeader from '@/components/budget/BudgetHeader';
 import AmountSection from '@/components/budget/AmountSection';
 import IncomeSection from '@/components/budget/IncomeSection';
@@ -17,11 +16,9 @@ import { getSavedBudget } from '@/utils/api';
  * The budget can be viewed in a read-only mode.
  */
 export default function SavedBudgetPage() {
-  const params = useParams(); // Get the URL parameters
-  const slug = params.slug; // Get the slug from the URL parameters
-  const slugArray = Array.isArray(slug) ? slug : [slug]; // Ensure slug is an array
-  const savedName = slugArray[0]; // The first part of the slug is the saved budget name
-  const path = slugArray.join('/'); // Join the slug parts to form the full path
+  const slug = useParams().slug as string[]; // Get the slug from the URL parameters
+  const savedName = slug[0]; // The first part of the slug is the saved budget name
+  const path = slug.join('/'); // Join the slug parts to form the full path
   const router = useRouter(); // Router for client-side navigation
 
   const searchParams = useSearchParams(); // Get the search parameters from the URL
@@ -59,7 +56,7 @@ export default function SavedBudgetPage() {
   // Determine if the current element is the top-level element
   const isTopLevel = path === savedName;
   // Gets the name of the current element
-  const currentName = slugArray[slugArray.length - 1];
+  const currentName = slug[slug.length - 1];
   // Gets the amount of the current element, or if top-level, the amount from the budget
   const amount = isTopLevel ? snapshot?.amount || 0 : element?.amount || 0;
 
@@ -84,11 +81,11 @@ export default function SavedBudgetPage() {
               readonly={true} // Read-only mode for a saved budget
             />
 
-            {slugArray.length > 1 && (
+            {slug.length > 1 && (
               <div className="flex gap-4 mb-4">
                 {/* Back button to navigate to the previous page */}
                 <button
-                  onClick={() => router.push(`/saved-budgets/${slugArray.slice(0, -1).join('/')}?original_owner=${encodeURIComponent(originalOwner || '')}`)}
+                  onClick={() => router.push(`/saved-budgets/${slug.slice(0, -1).join('/')}?original_owner=${encodeURIComponent(originalOwner || '')}`)}
                   className="text-blue-600 hover:underline"
                 >
                   ← Back
@@ -102,15 +99,15 @@ export default function SavedBudgetPage() {
                 </button>
               </div>
             )}
-            {/* If this is a top-level budget, show the back to budgets link */}
-            {slugArray.length === 1 && (
+            {/* If this is a top-level budget, show the back to budgets button */}
+            {slug.length === 1 && (
               <div className="mb-4">
-                  <Link
-                  href="/budgets"
+                <button
+                  onClick={() => router.push(`/budgets`)}
                   className="text-blue-600 hover:underline"
-                  >
+                >
                   ← Back to My Budgets
-                  </Link>
+                </button>
               </div>
             )}
 
