@@ -93,7 +93,7 @@ export default function BudgetPageInvited() {
     } finally {
       setLoading(false);
     }
-  }, [slug, ownerEmail, path]);
+  }, [slug, ownerEmail]); // Returns a new fetchData function only when slug, ownerEmail or path changes, ensure same function reference unless slug changes
 
   // Effect to fetch budget data when the component mounts or when the slug or ownerEmail changes
   useEffect(() => {

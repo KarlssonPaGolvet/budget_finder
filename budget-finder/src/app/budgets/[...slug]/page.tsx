@@ -118,7 +118,7 @@ export default function BudgetPage() {
     } finally {
       setLoading(false); // Set loading to false after all data is fetched
     }
-  }, [slug]); // Dependency array to re-fetch data when slug changes
+  }, [slug]); // Returns a new fetchData function only when slug changes, ensures same function reference otherwise
 
   // Fetching the budget data when the component mounts or when the slug changes
   useEffect(() => {
