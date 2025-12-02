@@ -12,7 +12,7 @@ npm run dev
 Backend: (Run from backend folder)
 python app.py
 
-# TDDD27 - Project Specification
+# Project Specification
 
 Budget Finder: A website where you can find and create budgets.
 
